@@ -29,6 +29,11 @@ jobs:
             defines: "-DGGML_NATIVE=OFF -DSD_BUILD_SHARED_LIBS=ON -DSD_BUILD_SHARED_GGML_LIB=ON -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON"
           - build: vulkan
             defines: "-DSD_VULKAN=ON -DGGML_NATIVE=OFF -DSD_BUILD_SHARED_LIBS=ON -DSD_BUILD_SHARED_GGML_LIB=ON -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON"
+          # Windows 7 y 8.0: un solo .exe, sin funciones de Windows 8+ (_WIN32_WINNT 0x0601), CRT estático (no pide el
+          # Visual C++ Redistributable ni el Universal CRT) y solo AVX (corre en procesadores sin AVX2).
+          - build: cpu-win7
+            cflags: "/D_WIN32_WINNT=0x0601 /DWINVER=0x0601"
+            defines: "-DGGML_NATIVE=OFF -DSD_BUILD_SHARED_LIBS=OFF -DGGML_AVX=ON -DGGML_AVX2=OFF -DGGML_FMA=OFF -DGGML_F16C=OFF -DGGML_OPENMP=OFF -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DCMAKE_POLICY_DEFAULT_CMP0091=NEW"
     env:
       VULKAN_VERSION: 1.4.328.1
     steps:
@@ -62,22 +67,57 @@ jobs:
           cd sdcpp
           mkdir build
           cd build
-          cmake .. -DCMAKE_CXX_FLAGS='/bigobj' -G Ninja -DCMAKE_C_COMPILER=cl.exe -DCMAKE_CXX_COMPILER=cl.exe `
+          cmake .. -DCMAKE_CXX_FLAGS='/bigobj ${{ matrix.cflags }}' -DCMAKE_C_FLAGS='${{ matrix.cflags }}' -G Ninja `
+            -DCMAKE_C_COMPILER=cl.exe -DCMAKE_CXX_COMPILER=cl.exe `
             -DCMAKE_BUILD_TYPE=Release -DSD_SERVER_BUILD_FRONTEND=OFF ${{ matrix.defines }}
           cmake --build .
+
+      - name: Qué pide a Windows (DLL y funciones de kernel32)
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          & "$vsPath\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+          $bin = if (Test-Path "sdcpp\build\bin\Release\sd-cli.exe") { "sdcpp\build\bin\Release" } else { "sdcpp\build\bin" }
+          foreach ($f in Get-ChildItem "$bin\*.exe", "$bin\*.dll") {
+            Write-Host "== $($f.Name)"
+            dumpbin /nologo /dependents $f.FullName | Select-String '\.dll' | ForEach-Object { "   " + $_.Line.Trim() }
+          }
+          # funciones que no existen en Windows 7: si el motor de Windows 7 las pide, falla al abrir
+          $win8 = 'SetThreadInformation|GetSystemTimePreciseAsFileTime|CreateFile2|PrefetchVirtualMemory|SetThreadDescription|GetCurrentThreadStackLimits|GetSystemCpuSetInformation|VirtualAlloc2|MapViewOfFile3|SetProcessInformation|DiscardVirtualMemory|OfferVirtualMemory'
+          $hall = foreach ($f in Get-ChildItem "$bin\*.exe", "$bin\*.dll") { dumpbin /nologo /imports $f.FullName | Select-String -Pattern $win8 | ForEach-Object { "$($f.Name): $($_.Line.Trim())" } }
+          if ($hall) { Write-Host "Funciones de Windows 8 o más nuevo:"; $hall }
+          if ($hall -and "${{ matrix.build }}" -eq "cpu-win7") { throw "El motor de Windows 7 pide funciones que Windows 7 no tiene" }
 
       - name: Empaquetar
         shell: pwsh
         run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          & "$vsPath\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
           $bin = if (Test-Path "sdcpp\build\bin\Release\sd-cli.exe") { "sdcpp\build\bin\Release" } else { "sdcpp\build\bin" }
           if (-not (Test-Path "$bin\sd-cli.exe")) { Get-ChildItem sdcpp\build\bin -Recurse; throw "No se encontró sd-cli.exe" }
+          if ("${{ matrix.build }}" -ne "cpu-win7") {
+            # El motor usa el runtime de Visual C++ (vcruntime140, msvcp140) y OpenMP (vcomp140). Muchas PCs no tienen el
+            # Visual C++ Redistributable: se copian junto al .exe (despliegue local que Microsoft permite redistribuir).
+            $redist = Join-Path $env:VCToolsRedistDir "x64"
+            Copy-Item (Get-ChildItem "$redist\Microsoft.VC*.CRT\*.dll").FullName $bin
+            Copy-Item (Get-ChildItem "$redist\Microsoft.VC*.OpenMP\vcomp140.dll").FullName $bin
+            # Universal CRT para Windows 8.1 sin la actualización KB2999226 (en 10 y 11 Windows usa la suya)
+            $ucrt = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Redist\*\ucrt\DLLs\x64" -Directory -ErrorAction SilentlyContinue | Sort-Object FullName | Select-Object -Last 1
+            if ($ucrt) { Copy-Item "$($ucrt.FullName)\*.dll" $bin }
+            Get-ChildItem $bin -Filter *.dll | Select-Object -ExpandProperty Name
+          }
           & "$bin\sd-cli.exe" --list-devices
           Copy-Item sdcpp\ggml\LICENSE "$bin\ggml.txt"
           Copy-Item sdcpp\LICENSE "$bin\stable-diffusion.cpp.txt"
           Copy-Item motores\sdcpp-segmentos-cpu.patch "$bin\"
           # el instalador reconoce este motor (y reemplaza el oficial sin parche) por este archivo
           Set-Content "$bin\jm-videogen.txt" "stable-diffusion.cpp $env:SD_COMMIT + motores/sdcpp-segmentos-cpu.patch ($env:ETIQUETA)"
-          7z a "sd-$env:SD_COMMIT-jm-bin-win-${{ matrix.build }}-x64.zip" "$bin\*.exe" "$bin\*.dll" "$bin\*.txt" "$bin\*.patch"
+          # el de Windows 7 es un solo .exe (sin .dll): se empaqueta solo lo que existe
+          $archivos = Get-ChildItem "$bin\*.exe", "$bin\*.dll", "$bin\*.txt", "$bin\*.patch" -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }
+          7z a "sd-$env:SD_COMMIT-jm-bin-win-${{ matrix.build }}-x64.zip" $archivos
+          if ($LASTEXITCODE -ne 0) { throw "7z falló" }
 
       - name: Publicar en el release ${{ env.ETIQUETA }}
         shell: bash
