@@ -51,22 +51,43 @@ def capacidades() -> dict:
                                                 timeout=8).returncode == 0
         except (OSError, subprocess.TimeoutExpired):
             capacidades.docker = False
-    return {"h3": (py_h3.exists() and not ES_WIN) or h3sd_listo(), "wan": SDCLI.exists(),
+    return {"h3": (py_h3.exists() and not ES_WIN) or h3sd_listo(), "h3_foto": h3_foto_posible(), "wan": SDCLI.exists(),
             "traductor": capacidades.docker or bool(traductor_local()), "sistema": "windows" if ES_WIN else sys.platform}
 
 
-# H3 con stable-diffusion.cpp (el camino de Windows): las mismas piezas de H3 UltraLite en formatos que lee sd.cpp.
-# Con tarjeta de video (motor-gpu/, Vulkan) sd.cpp corta el DiT en partes y lo lee del disco; solo con el procesador
-# necesita el DiT entero en memoria (~10 GB libres). Probado el 02-12-2026 en la versión 0915ceb.
+# H3 con stable-diffusion.cpp (el camino de Windows y Linux): las piezas de H3 UltraLite en formatos que lee sd.cpp.
+# Dos recetas, en orden de preferencia:
+#   pi-H3: H3 «pruned» Q3_K + adaptador pi-H3 de 2 pasos (Lakonik/pi-H3). Solo procesador y techo de 1,8 GiB:
+#          6 min 22 s contra 11 min 7 s del turbo (medido el 02-12-2026).
+#   turbo: el DiT turbo Q3_K_M de 8 pasos (lo que bajaban las instalaciones anteriores; también la foto de inicio).
 H3SD = Path(__file__).resolve().parent / "modelos" / "h3"
-H3SD_PIEZAS = {"dit": "minimax_h3_fl2va_turbo_Q3_K_M.gguf", "llm": "qwen3vl_4b-Q3_K_M.gguf", "conector": "clipproj.safetensors",
-               "vae": "minimax_h3_sol_vae_int8_convrot.safetensors", "audio": "minimax_h3_audio_vae_fp32.safetensors"}
+H3SD_COMUNES = {"llm": "qwen3vl_4b-Q3_K_M.gguf", "conector": "clipproj.safetensors",
+                "vae": "minimax_h3_sol_vae_int8_convrot.safetensors", "audio": "minimax_h3_audio_vae_fp32.safetensors"}
+H3SD_RECETAS = {
+    "pih3": {"pasos": 2, "piezas": {"dit": "minimax_h3_fl2va_pruned-Q3_K.gguf", "adaptador": "pi_h3_2step_adapter.safetensors"}},
+    "turbo": {"pasos": 8, "piezas": {"dit": "minimax_h3_fl2va_turbo_Q3_K_M.gguf"}},
+}
+H3SD_PIEZAS = {**H3SD_COMUNES, **H3SD_RECETAS["turbo"]["piezas"]}   # compatibilidad: la receta turbo completa
 SDCLI_GPU = Path(__file__).resolve().parent / "motor-gpu" / ("sd-cli.exe" if ES_WIN else "sd-cli")
 H3SD_PASOS = 8
 
 
+def _h3sd_tiene(receta: str) -> bool:
+    return all((H3SD / f).exists() for f in {**H3SD_COMUNES, **H3SD_RECETAS[receta]["piezas"]}.values())
+
+
+def h3sd_receta() -> str | None:
+    """La receta de H3 por sd.cpp que está instalada: pi-H3 si están sus piezas; si no, la turbo."""
+    return next((r for r in H3SD_RECETAS if _h3sd_tiene(r)), None)
+
+
 def h3sd_listo() -> bool:
-    return SDCLI.exists() and all((H3SD / f).exists() for f in H3SD_PIEZAS.values())
+    return SDCLI.exists() and h3sd_receta() is not None
+
+
+def h3_foto_posible() -> bool:
+    """La foto de inicio por sd.cpp va con la receta turbo (pi-H3 todavía no la tiene). MLX (Mac) sí la tiene."""
+    return not h3_por_sd() or _h3sd_tiene("turbo")
 
 
 def h3_por_sd() -> bool:
@@ -160,7 +181,7 @@ def guardar_cola(c: dict):
 
 def nombre_video(j: dict) -> str:
     etq = "h3" if j.get("motor") == "h3" else "lora"
-    pasos = H3SD_PASOS if j.get("via") == "sd" else PASOS
+    pasos = j.get("h3_pasos", H3SD_PASOS) if j.get("via") == "sd" else PASOS
     return f"{j['id']}_{etq}_{j['ancho']}x{j['alto']}_{j['cuadros']}f_{pasos}p"
 
 
@@ -240,18 +261,42 @@ def _dgl_texto(s: str) -> str:
 
 
 def lanzar_h3_sd(j: dict, params: dict, log):
-    """H3 con stable-diffusion.cpp: texto (o foto + texto) → AVI con sonido. 8 pasos turbo, shift 12/3 (los del motor)."""
-    j["via"] = "sd"
+    """H3 con stable-diffusion.cpp: texto (o foto + texto) → AVI con sonido. pi-H3 en 2 pasos o turbo en 8, shift 12/3."""
+    # la foto de inicio va con la receta turbo; si solo está pi-H3, la escena se genera igual pero sin foto
+    receta = "turbo" if (j.get("foto") and _h3sd_tiene("turbo")) or not _h3sd_tiene("pih3") else "pih3"
+    j["via"], j["h3_pasos"] = "sd", H3SD_RECETAS[receta]["pasos"]
+    if j.get("foto") and receta == "pih3":
+        params["aviso"] = "Sin foto de inicio: pi-H3 todavía no la usa. Instala también la receta turbo para continuar escenas."
     gpu = h3sd_gpu()
     w, h = j["ancho"], j["alto"]
     if not gpu:   # solo procesador: se genera a la mitad del tamaño y se agranda al armar el MP4 (4 veces menos cálculo)
         w, h = _alinear32(w // 2), _alinear32(h // 2)
         params["escala"] = f"{j['ancho']}x{j['alto']}"
-    params.update(via="sd", pasos=str(H3SD_PASOS), cuadros=str(j["cuadros"]), generado=f"{w}x{h}",
+    params.update(via="sd", receta=receta, pasos=str(j["h3_pasos"]), cuadros=str(j["cuadros"]), generado=f"{w}x{h}",
                   equipo="tarjeta de video" if gpu else "procesador", salida=nombre_video(j))
     medir = ["/usr/bin/time", "-l"] if sys.platform == "darwin" and Path("/usr/bin/time").exists() else []
-    p = {k: str(H3SD / f) for k, f in H3SD_PIEZAS.items()}
+    p = {k: str(H3SD / f) for k, f in {**H3SD_COMUNES, **H3SD_RECETAS[receta]["piezas"]}.items()}
     env = {**os.environ, "SD_CPU_SEGMENTS": "1"}
+    if receta == "pih3" and (RAIZ / "motores" / "h3-pih3.dgl").exists():
+        # pi-H3: guion DGL (el adaptador y los sigmas de 2 pasos no se pueden pasar por vid_gen). Con poca RAM o sin
+        # tarjeta de video, las piezas se leen del disco por bloques y --max-ram pone el techo según la RAM libre.
+        disco = not gpu or _ram_total_gb() < 16
+        techo = round(min(8.0, max(1.2, _ram_libre_gb() - 1.3)), 1)
+        params["max_ram"] = str(techo)
+        valores = {**{k: Path(v).as_posix() for k, v in p.items()},
+                   "salida": (SAL / f"{nombre_video(j)}.avi").as_posix(), "prompt": _dgl_texto(j["prompt_en"]),
+                   "semilla": str(int(j["semilla"])), "ancho": str(w), "alto": str(h), "cuadros": str(int(j["cuadros"])),
+                   "pesos": "disk" if disco else "cpu", "equipo": "" if gpu else ', backend = "cpu"'}
+        texto = (RAIZ / "motores" / "h3-pih3.dgl").read_text(encoding="utf-8")
+        for k, v in valores.items():
+            texto = texto.replace("{{" + k + "}}", v)
+        guion = SAL / f"{nombre_video(j)}.dgl"
+        guion.write_text(texto, encoding="utf-8")
+        (SAL / f"{j['id']}.json").write_text(json.dumps(params))
+        cmd = [*medir, str(SDCLI_GPU if gpu else SDCLI), "-M", "dgl", "--script", str(guion), "--max-ram", str(techo), "-v"]
+        proc = subprocess.Popen(cmd, cwd=RAIZ, stdout=log, stderr=subprocess.STDOUT, env=env, **_separado())
+        LANZADOS[nombre_video(j)] = {"proc": proc, "t0": time.time(), "params": params}
+        return
     plantilla = RAIZ / "motores" / "h3-texto.dgl"
     if not gpu and not j.get("foto") and plantilla.exists():
         # Sin tarjeta de video: guion DGL con todas las piezas leídas del disco y un techo de memoria según la RAM libre
@@ -261,7 +306,7 @@ def lanzar_h3_sd(j: dict, params: dict, log):
         valores = {"dit": p["dit"], "llm": p["llm"], "conector": p["conector"], "vae": p["vae"], "audio": p["audio"],
                    "salida": (SAL / f"{nombre_video(j)}.avi").as_posix(), "prompt": _dgl_texto(j["prompt_en"]),
                    "semilla": str(int(j["semilla"])), "ancho": str(w), "alto": str(h), "cuadros": str(int(j["cuadros"])),
-                   "pasos": str(H3SD_PASOS)}
+                   "pasos": str(j["h3_pasos"])}
         texto = plantilla.read_text(encoding="utf-8")
         for k, v in valores.items():
             texto = texto.replace("{{" + k + "}}", Path(v).as_posix() if k in ("dit", "llm", "conector", "vae", "audio") else v)
@@ -280,7 +325,7 @@ def lanzar_h3_sd(j: dict, params: dict, log):
            "--diffusion-model", p["dit"], "--llm", p["llm"], "--embeddings-connectors", p["conector"],
            "--vae", p["vae"], "--audio-vae", p["audio"], "--mmap",
            *(["--params-backend", "diffusion=disk"] if disco else ["--offload-to-cpu"]),
-           "--cfg-scale", "1.0", "--sampling-method", "euler", "--steps", str(H3SD_PASOS),
+           "--cfg-scale", "1.0", "--sampling-method", "euler", "--steps", str(j["h3_pasos"]),
            "-W", str(w), "-H", str(h), "--video-frames", str(j["cuadros"]), "--fps", "24", "--rng", "cpu",
            "--seed", str(j["semilla"])]
     if j.get("foto"):
@@ -931,6 +976,8 @@ def crear_escenas(d: dict) -> dict:
     foto = str(d.get("foto") or "") or None
     if foto and (motor != "h3" or not re.fullmatch(r"[0-9a-f]{14}\.(jpg|png|webp)", foto) or not (REF / foto).exists()):
         return {"error": "La foto de inicio solo funciona con el motor de calidad (H3)."}
+    if foto and not h3_foto_posible():
+        return {"error": "La foto de inicio todavía no funciona con H3 en 2 pasos (pi-H3). Genera solo con texto."}
     sigue_de = str(d.get("sigue_de") or "") or None
     serie = str(d.get("serie") or "") or os.urandom(4).hex()
     if not re.fullmatch(r"[0-9a-f]{1,16}", serie):
@@ -1228,6 +1275,8 @@ class H(BaseHTTPRequestHandler):
             foto = str(d.get("foto") or "")
             if foto and (motor != "h3" or not re.fullmatch(r"[0-9a-f]{14}\.(jpg|png|webp)", foto) or not (REF / foto).exists()):
                 return self.enviar({"error": "La foto de referencia solo funciona con el motor de calidad (H3)."}, codigo=400)
+            if foto and not h3_foto_posible():
+                return self.enviar({"error": "La foto de inicio todavía no funciona con H3 en 2 pasos (pi-H3). Genera solo con texto."}, codigo=400)
             return self.enviar(crear_trabajo(es, en, motor, w, h, dur, s, foto or None, bool(d.get("liviano"))))
         if self.path == "/api/detener":
             vivos = procesos()

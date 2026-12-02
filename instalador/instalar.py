@@ -86,12 +86,15 @@ def componentes() -> list[dict]:
         c.append({"id": "motorgpu", "nombre": "Motor con tarjeta de video (Vulkan: NVIDIA, AMD o Intel), para H3", "mb": 32,
                   "archivos": [(f"{REPO}/releases/download/{MOTOR_JM}/sd-0915ceb-jm-bin-win-vulkan-x64.zip",
                                 "descargas/sd-win-vulkan.zip", "zip:motor-gpu")]})
-        # H3 UltraLite en formatos de stable-diffusion.cpp. La receta (DiT turbo Q3_K_M + Qwen3-VL-4B + ClipProj en vez del
-        # lector de 32B) es la de JM Learning; el ClipProj sale de su release. Probado el 02-12-2026 (sd.cpp 0915ceb).
+        # H3 UltraLite en formatos de stable-diffusion.cpp, en 2 pasos con pi-H3: H3 «pruned» Q3_K (PurpleBlazey; el de
+        # Abiray trae una capa por bloque aplanada que sd.cpp no acepta con el adaptador) + adaptador pi-H3 de 2 pasos
+        # (Lakonik) + Qwen3-VL-4B + ClipProj de JM Learning. Probado el 02-12-2026: 6 min 22 s contra 11 min 7 s del turbo.
         h3 = "modelos/h3"
-        c.append({"id": "h3", "nombre": "Motor de calidad H3 con sonido (cuantización de JMD Learning)", "mb": 13892,
-                  "archivos": [(f"{hf}/ChrisColeTech/minimax-h3-turbo-GGUF/resolve/main/split/diffusion_models/minimax_h3_fl2va_turbo_Q3_K_M.gguf",
-                                f"{h3}/minimax_h3_fl2va_turbo_Q3_K_M.gguf", ""),
+        c.append({"id": "h3", "nombre": "Motor de calidad H3 con sonido, en 2 pasos (cuantización de JMD Learning)", "mb": 14395,
+                  "archivos": [(f"{hf}/PurpleBlazey/Minimax-H3-pruned-GGUF/resolve/main/minimax_h3_fl2va_pruned-Q3_K.gguf",
+                                f"{h3}/minimax_h3_fl2va_pruned-Q3_K.gguf", ""),
+                               (f"{hf}/Lakonik/pi-H3/resolve/main/pi_h3_2step_adapter/diffusion_pytorch_model.safetensors",
+                                f"{h3}/pi_h3_2step_adapter.safetensors", ""),
                                (f"{hf}/unsloth/Qwen3-VL-4B-Instruct-GGUF/resolve/main/Qwen3-VL-4B-Instruct-Q3_K_M.gguf",
                                 f"{h3}/qwen3vl_4b-Q3_K_M.gguf", ""),
                                ("https://github.com/davrv93/h3-ultralite/releases/download/cuantizado-v1/clipproj.safetensors",
@@ -225,7 +228,7 @@ def escanear() -> dict:
                        "Tu tarjeta de video va leyendo el modelo del disco por partes. Cierra los juegos y programas pesados.")
         elif ram >= 6:
             # el motor parchado lee el modelo del disco por bloques: unos 3 GB de RAM (probado el 02-12-2026)
-            h3_modo = ("limitado", "lento: unos 15 a 60 minutos por 1 s de video" if ram >= 12 else "muy lento: cerca de 1 hora por 1 s de video",
+            h3_modo = ("limitado", "lento: unos 10 a 30 minutos por 1 s de video" if ram >= 12 else "lento: unos 20 a 40 minutos por 1 s de video",
                        ("Con tu gráfica integrada se intenta primero; si no alcanza, va con el procesador. " if integrada else
                         "Sin tarjeta de video va con el procesador. ")
                        + "Lee el modelo del disco por bloques y usa unos 3 GB de memoria: cierra el navegador y los "

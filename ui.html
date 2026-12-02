@@ -1238,6 +1238,7 @@ function aplicarCapacidades(c){aplicarCapacidades.hecho=true;
     if(S.motor==='h3'){S.motor='wan'}S.foto=null;
     try{E.seguir=false;E.motor='wan';const sw=$('#e-sigue');if(sw){sw.checked=false;sw.closest('.interruptor').hidden=true}}catch(e){}
     $$('.motores').forEach(f=>f.style.gridTemplateColumns='1fr');pintarForm();try{pintarEscenas()}catch(e){}}
+  if(c.h3&&c.h3_foto===false){$$('.zona').forEach(z=>z.hidden=true);S.foto=null}   // H3 en 2 pasos (pi-H3) aún sin foto de inicio
   if(!c.traductor){const n=document.createElement('p');n.className='aviso ojo';
     n.innerHTML=ic('ojo')+'<span>El traductor no está instalado (necesita Docker Desktop). Escribe la escena en inglés en «Paso a paso», etapa 3.</span>';
     $('#panel').insertBefore(n,$('#panel').children[1])}}

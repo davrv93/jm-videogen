@@ -96,13 +96,14 @@ Si no tienes Docker Desktop, puedes usar `traductor/traducir_local.py`. Usa el m
 
 ### Windows
 
-El instalador lo ofrece como «Motor de calidad H3 con sonido» (unos 14 GB) junto con el «Motor con tarjeta de video»
+El instalador lo ofrece como «Motor de calidad H3 con sonido» (unos 14,4 GB) junto con el «Motor con tarjeta de video»
 (stable-diffusion.cpp `win-vulkan-x64`, sirve para NVIDIA, AMD e Intel). Usa la receta de H3 UltraLite en formatos
 que lee stable-diffusion.cpp:
 
 | Pieza | Archivo | Tamaño |
 |---|---|---|
-| Modelo de difusión (turbo, 8 pasos) | `minimax_h3_fl2va_turbo_Q3_K_M.gguf` (ChrisColeTech) | 8,7 GB |
+| Modelo de difusión | `minimax_h3_fl2va_pruned-Q3_K.gguf` (PurpleBlazey) | 8,7 GB |
+| Adaptador de 2 pasos | `pi_h3_2step_adapter.safetensors` ([pi-H3](https://huggingface.co/Lakonik/pi-H3), Stanford y Luma AI) | 0,5 GB |
 | Lector de texto | Qwen3-VL-4B-Instruct `Q3_K_M` (unsloth), en lugar del lector de 32B | 2,1 GB |
 | Proyección del lector | `clipproj.safetensors` (ClipProj v3 MLP, del release `cuantizado-v1` de h3-ultralite) | 0,5 GB |
 | Decodificador de video | Sol-H3-VAE int8 (Comfy-Org) | 2,0 GB |

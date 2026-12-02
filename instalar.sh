@@ -45,7 +45,9 @@ if [ "${1:-}" = "h3" ]; then
   bajar_r() { [ -s "$2" ] && { echo "  ya está: $2"; return; }; echo "  bajando $2"
               curl -fL --retry 5 --retry-delay 5 -C - -o "$2.parcial" "$1" && mv "$2.parcial" "$2"; }
   HF=https://huggingface.co; D=modelos/h3; mkdir -p "$D"
-  bajar_r $HF/ChrisColeTech/minimax-h3-turbo-GGUF/resolve/main/split/diffusion_models/minimax_h3_fl2va_turbo_Q3_K_M.gguf "$D/minimax_h3_fl2va_turbo_Q3_K_M.gguf"
+  # H3 en 2 pasos: H3 «pruned» Q3_K + adaptador pi-H3 (el estudio lo corre con motores/h3-pih3.dgl)
+  bajar_r $HF/PurpleBlazey/Minimax-H3-pruned-GGUF/resolve/main/minimax_h3_fl2va_pruned-Q3_K.gguf "$D/minimax_h3_fl2va_pruned-Q3_K.gguf"
+  bajar_r $HF/Lakonik/pi-H3/resolve/main/pi_h3_2step_adapter/diffusion_pytorch_model.safetensors "$D/pi_h3_2step_adapter.safetensors"
   bajar_r $HF/unsloth/Qwen3-VL-4B-Instruct-GGUF/resolve/main/Qwen3-VL-4B-Instruct-Q3_K_M.gguf "$D/qwen3vl_4b-Q3_K_M.gguf"
   bajar_r https://github.com/davrv93/h3-ultralite/releases/download/cuantizado-v1/clipproj.safetensors "$D/clipproj.safetensors"
   bajar_r $HF/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_sol_vae_int8_convrot.safetensors "$D/minimax_h3_sol_vae_int8_convrot.safetensors"
