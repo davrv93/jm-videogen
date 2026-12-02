@@ -1,0 +1,17 @@
+# modelos y motores: se descargan o compilan con ./instalar.sh
+modelos/
+loras/
+sdcpp/
+build-x86/
+foto-viva/modelo/
+foto-viva/ort/
+# lo que genera el estudio al usarse
+salidas/
+cola.json
+linea.json
+visor.log
+*.tmp
+__pycache__/
+.DS_Store
+# versión vieja de la interfaz
+ui.anterior.html

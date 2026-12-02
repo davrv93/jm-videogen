@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Foto viva · JM VideoGen</title>
+<style>
+/* Foto viva: anima una foto en el navegador, sin generar video. Misma identidad que JM VideoGen. */
+:root{--fondo:#f6f5fc;--panel:#fff;--tinta:#141a46;--media:#5b6088;--tenue:#9a9ebe;--linea:#e6e4f3;--lavanda:#e6eaff;--lavanda2:#c9d2ff;
+  --azul:#3d6bff;--mantequilla:#fdf1cf;--oro:#b98420;--menta:#daf3e7;--verde:#27805a;--rosa:#fbdfe2;--rojo:#b5384a}
+@media (prefers-color-scheme:dark){:root{--fondo:#11142c;--panel:#191e40;--tinta:#eceeff;--media:#aab0d8;--tenue:#6f759f;--linea:#2a305e;
+  --lavanda:#262e66;--lavanda2:#3a4699;--azul:#93aaff;--mantequilla:#3f381f;--oro:#e7c56c;--menta:#1d4536;--verde:#7fd6ae;--rosa:#4a2430;--rojo:#ff9aa8}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:16px/1.5 "Avenir Next","Avenir","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+header{display:flex;align-items:center;gap:14px;padding:16px 28px;border-bottom:1px solid var(--linea);background:var(--panel)}
+header h1{font-size:22px;margin:0;font-weight:650;letter-spacing:-.02em}
+header small{display:block;font-size:13px;font-weight:400;color:var(--media)}
+header a{margin-left:auto;color:var(--azul);font-size:14px}
+main{display:grid;grid-template-columns:minmax(320px,420px) 1fr;gap:28px;padding:28px;max-width:1280px;margin:0 auto}
+.panel{display:grid;gap:20px;align-content:start}
+h2{font-size:16px;font-weight:600;margin:0 0 8px}
+.ayuda{font-size:14px;color:var(--media);margin:0}
+.soltar{display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:1.5px dashed var(--lavanda2);border-radius:18px;padding:16px;background:var(--panel);
+  color:var(--tinta);font:inherit;cursor:pointer}
+.soltar:hover,.soltar.encima{background:var(--lavanda);border-style:solid}
+.soltar b{display:block}.soltar small{display:block;color:var(--media);font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;border:0;padding:0;margin:0}
+.chip{cursor:pointer}.chip input{position:absolute;opacity:0}
+.chip span{display:block;padding:7px 14px;border-radius:99px;border:1.5px solid var(--linea);background:var(--panel);font-size:15px;transition:transform .15s}
+.chip input:checked+span{background:var(--lavanda);border-color:var(--lavanda2);font-weight:600}
+.chip input:focus-visible+span{outline:2px solid var(--azul);outline-offset:2px}
+.chip:active span{transform:scale(.95)}
+button.principal{width:100%;border:0;border-radius:16px;background:var(--tinta);color:var(--fondo);font:inherit;font-size:18px;font-weight:600;padding:15px;cursor:pointer}
+button.principal:hover{background:var(--azul);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+.escena{position:relative;display:grid;place-items:center;background:var(--panel);border:1.5px solid var(--linea);border-radius:24px;min-height:520px;padding:18px;overflow:hidden}
+.escena canvas{max-width:100%;max-height:70vh;border-radius:16px;display:block;background:var(--lavanda)}
+.vacio{color:var(--media);text-align:center;max-width:360px}
+.estado{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--media);min-height:24px}
+.estado i{width:10px;height:10px;border-radius:50%;background:var(--tenue);flex:none}
+.estado.trabaja i{background:var(--oro);animation:late 1s ease-in-out infinite alternate}
+.estado.ok i{background:var(--verde)}.estado.mal i{background:var(--rojo)}
+@keyframes late{to{opacity:.3}}
+.cifras{display:flex;gap:22px;flex-wrap:wrap;font-size:13px;color:var(--media)}
+.cifras b{display:block;font-size:18px;color:var(--tinta);font-variant-numeric:tabular-nums}
+.descarga{display:none;gap:8px;align-items:center;color:var(--azul);font-weight:600}
+@media (max-width:860px){main{grid-template-columns:1fr;padding:16px}.escena{min-height:320px}header{padding:12px 16px}}
+@media (prefers-reduced-motion:reduce){.estado.trabaja i{animation:none}}
+</style></head><body>
+<header>
+  <div><h1>Foto viva</h1><small>Le da movimiento a tu foto en el navegador. Sin instalar nada y sin internet.</small></div>
+  <a href="/">Volver a JM VideoGen</a>
+</header>
+<main>
+  <section class="panel">
+    <div>
+      <input type="file" id="archivo" accept="image/jpeg,image/png,image/webp" hidden>
+      <button type="button" class="soltar" id="soltar"><span><b>Elige una foto</b><small>O arrástrala aquí. Mascotas, paisajes, productos y dibujos quedan muy bien.</small></span></button>
+    </div>
+    <div><h2>Movimiento</h2>
+      <fieldset class="chips" id="mov"><legend hidden>Movimiento</legend>
+        <label class="chip"><input type="radio" name="mov" value="acercar" checked><span>Acercarse</span></label>
+        <label class="chip"><input type="radio" name="mov" value="paneo"><span>Paneo</span></label>
+        <label class="chip"><input type="radio" name="mov" value="orbita"><span>Órbita</span></label>
+        <label class="chip"><input type="radio" name="mov" value="respirar"><span>Respirar</span></label></fieldset></div>
+    <div><h2>Efecto</h2>
+      <fieldset class="chips" id="efe"><legend hidden>Efecto</legend>
+        <label class="chip"><input type="radio" name="efe" value="ninguno" checked><span>Ninguno</span></label>
+        <label class="chip"><input type="radio" name="efe" value="brillos"><span>Brillitos</span></label>
+        <label class="chip"><input type="radio" name="efe" value="hojas"><span>Hojas</span></label>
+        <label class="chip"><input type="radio" name="efe" value="confeti"><span>Confeti</span></label>
+        <label class="chip"><input type="radio" name="efe" value="nieve"><span>Nieve</span></label>
+        <label class="chip"><input type="radio" name="efe" value="lluvia"><span>Lluvia</span></label>
+        <label class="chip"><input type="radio" name="efe" value="luz"><span>Luz</span></label></fieldset></div>
+    <div><h2>Duración</h2>
+      <fieldset class="chips"><legend hidden>Duración</legend>
+        <label class="chip"><input type="radio" name="dur" value="3"><span>3 s</span></label>
+        <label class="chip"><input type="radio" name="dur" value="4" checked><span>4 s</span></label>
+        <label class="chip"><input type="radio" name="dur" value="6"><span>6 s</span></label></fieldset></div>
+    <button class="principal" id="grabar" disabled>Grabar video</button>
+    <a class="descarga" id="descarga" download>Descargar el video</a>
+    <p class="estado" id="estado" role="status"><i></i><span>Elige una foto para empezar.</span></p>
+    <div class="cifras" id="cifras" hidden>
+      <div>Profundidad<b id="c-prof">–</b></div><div>Cuadros por segundo<b id="c-fps">–</b></div><div>Video<b id="c-video">–</b></div></div>
+  </section>
+  <section class="escena" id="escena">
+    <p class="vacio" id="vacio">Aquí verás tu foto en movimiento. Primero la app calcula qué está cerca y qué está lejos; después mueve la cámara como en una toma real.</p>
+    <canvas id="salida" hidden></canvas>
+  </section>
+</main>
+<script src="ort/ort.wasm.min.js"></script>
+<script src="app.js"></script>
+</body></html>

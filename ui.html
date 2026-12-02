@@ -1,0 +1,1232 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JM VideoGen</title>
+<style>
+/* JM VideoGen. Colores de la marca JMD (azul noche, azul cuerda, dorado estrella) llevados a pastel. */
+:root{
+  --fondo:#f6f5fc; --panel:#ffffff; --tinta:#141a46; --media:#5b6088; --tenue:#9a9ebe; --linea:#e6e4f3;
+  --lavanda:#e6eaff; --lavanda2:#c9d2ff; --azul:#3d6bff;
+  --mantequilla:#fdf1cf; --oro:#b98420; --menta:#daf3e7; --verde:#27805a; --rosa:#fbdfe2; --rojo:#b5384a;
+}
+@media (prefers-color-scheme:dark){:root{
+  --fondo:#11142c; --panel:#191e40; --tinta:#eceeff; --media:#aab0d8; --tenue:#6f759f; --linea:#2a305e;
+  --lavanda:#262e66; --lavanda2:#3a4699; --azul:#93aaff;
+  --mantequilla:#3f381f; --oro:#e7c56c; --menta:#1d4536; --verde:#7fd6ae; --rosa:#4a2430; --rojo:#ff9aa8;
+}}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:16px/1.5 "Avenir Next","Avenir","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;display:grid;grid-template-rows:auto 1fr;overflow:hidden}
+svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+[hidden]{display:none!important}
+
+.barra{display:flex;align-items:center;gap:14px;padding:14px 28px;border-bottom:1px solid var(--linea);background:var(--panel)}
+.logo{width:52px;height:52px;color:var(--tinta);flex:none;background:var(--lavanda);border-radius:16px;padding:5px}
+.marca{font-size:22px;font-weight:650;letter-spacing:-.01em;line-height:1.1}
+.marca small{display:block;font-size:13px;font-weight:400;color:var(--media);letter-spacing:0}
+.hueco{flex:1}
+.sello{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--media);background:var(--lavanda);padding:6px 12px;border-radius:99px}
+
+.app{display:grid;grid-template-columns:minmax(360px,520px) 1fr;min-height:0}
+.lado{overflow-y:auto;padding:28px;min-height:0;scrollbar-width:thin;scrollbar-color:var(--lavanda2) transparent}
+.lado::-webkit-scrollbar{width:12px}
+.lado::-webkit-scrollbar-thumb{background:var(--lavanda2);border-radius:99px;border:3px solid var(--fondo)}
+.lado::-webkit-scrollbar-thumb:hover{background:var(--azul)}
+#panel{border-right:1px solid var(--linea);display:flex;flex-direction:column;gap:24px;padding-bottom:0}
+#lista{display:grid;gap:36px;align-content:start}
+
+/* interruptor de modo */
+.modos{position:relative;display:grid;grid-template-columns:1fr 1fr 1fr;background:var(--lavanda);border-radius:18px;padding:5px}
+.modos .pastilla{position:absolute;top:5px;left:5px;bottom:5px;width:calc((100% - 10px) / 3);background:var(--panel);border-radius:14px}
+.modos button{position:relative;border:0;background:none;justify-content:center;padding:10px 8px;border-radius:14px;font-size:16px;color:var(--media)}
+.modos button:hover{background:none;color:var(--tinta)}
+.modos button[aria-pressed=true]{color:var(--tinta);font-weight:600}
+.modos small{display:block;font-size:12px;font-weight:400;color:var(--media)}
+.modos span{text-align:left;line-height:1.2}
+
+.vista{display:grid;gap:22px}
+h2{font-size:18px;font-weight:600;margin:0}
+.ayuda{font-size:14px;color:var(--media);margin:0}
+textarea,input[type=number]{font:inherit;color:var(--tinta);background:var(--panel);border:1.5px solid var(--linea);border-radius:14px;padding:12px 14px;width:100%;resize:vertical}
+textarea::placeholder{color:var(--tenue)}
+.grande{font-size:18px;min-height:128px}
+textarea:focus,input:focus{outline:none;border-color:var(--azul);box-shadow:0 0 0 4px var(--lavanda)}
+button:focus-visible,.chip input:focus-visible+span,.motor input:focus-visible+span,a:focus-visible,summary:focus-visible{outline:2px solid var(--azul);outline-offset:2px}
+.aviso{display:flex;gap:8px;align-items:flex-start;font-size:14px;color:var(--media);margin:0;padding:8px 12px;border-radius:12px;background:var(--lavanda)}
+.aviso.ojo{background:var(--mantequilla);color:var(--tinta)}
+.aviso.mal{background:var(--rosa);color:var(--rojo)}
+.aviso svg{margin-top:1px}
+
+/* motores */
+.motores{display:grid;grid-template-columns:1fr 1fr;gap:10px;border:0;padding:0;margin:0}
+.motor{cursor:pointer}.motor input{position:absolute;opacity:0}
+.motor>span{display:grid;gap:4px;height:100%;padding:14px;border-radius:18px;border:1.5px solid var(--linea);background:var(--panel)}
+.motor b{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:600}
+.motor small{font-size:13px;color:var(--media);line-height:1.4}
+.motor input:checked+span{background:var(--lavanda);border-color:var(--lavanda2)}
+.motor.h3 input:checked+span{background:var(--mantequilla);border-color:var(--oro)}
+
+.fila{display:grid;grid-template-columns:102px 1fr;gap:10px;align-items:center}
+.fila>span{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--media)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;border:0;padding:0;margin:0}
+.chip{cursor:pointer}.chip input{position:absolute;opacity:0}
+.chip span{display:block;padding:7px 14px;border-radius:99px;border:1.5px solid var(--linea);background:var(--panel);font-size:15px}
+.chip small{color:var(--tenue);font-size:13px}
+.chip input:checked+span{background:var(--lavanda);border-color:var(--lavanda2);font-weight:600}
+.semilla{display:flex;gap:8px}.semilla input{width:120px;padding:7px 12px;border-radius:99px}
+button{font:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:8px;border-radius:99px;border:1.5px solid var(--linea);background:var(--panel);color:var(--tinta);padding:7px 14px;font-size:15px}
+button:hover{border-color:var(--lavanda2);background:var(--lavanda)}
+button.principal{justify-content:center;width:100%;border:0;background:var(--tinta);color:var(--fondo);font-size:18px;font-weight:600;padding:15px 20px;border-radius:16px}
+button.principal:hover{background:var(--azul);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+button.rojo{color:var(--rojo)}button.rojo:hover{background:var(--rosa);border-color:var(--rosa)}
+button.texto{border:0;background:none;padding:0;color:var(--azul);text-decoration:underline;border-radius:4px}
+.resumen{display:flex;gap:8px;align-items:flex-start;font-size:14px;color:var(--media);margin:0}
+
+/* paso a paso */
+.riel{position:relative;display:grid;grid-template-columns:repeat(5,1fr);list-style:none;margin:0;padding:0}
+.riel::before,.riel i{content:"";position:absolute;left:10%;right:10%;top:16px;height:3px;background:var(--lavanda);border-radius:9px}
+.riel i{background:var(--azul);transform-origin:left;transform:scaleX(0)}
+.riel li{position:relative;display:grid;justify-items:center;gap:4px;font-size:12px;color:var(--tenue);text-align:center}
+.riel b{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--panel);border:2px solid var(--lavanda);color:var(--media);font-size:14px}
+.riel li.hecha b{background:var(--menta);border-color:var(--menta);color:var(--verde)}
+.riel li.actual b{background:var(--tinta);border-color:var(--tinta);color:var(--fondo)}
+.riel li.actual{color:var(--tinta);font-weight:600}
+.riel button{all:unset;cursor:pointer;display:grid;justify-items:center;gap:4px}
+.etapas{position:relative}
+.etapa{display:grid;gap:14px}
+.navega{position:sticky;bottom:0;background:var(--fondo);border-top:1px solid var(--linea);padding:14px 0 18px;display:flex;gap:10px;margin-top:auto}
+.navega .principal{flex:1}
+.navega .atras{padding:12px 18px;border-radius:16px}
+dl.rev{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:0;font-size:15px}
+dl.rev dt{color:var(--media)}dl.rev dd{margin:0}
+
+/* panel derecho */
+.seccion h2{display:flex;align-items:center;gap:10px;margin:0 0 14px}
+.cuenta{font-size:14px;font-weight:500;color:var(--media);background:var(--lavanda);border-radius:99px;padding:1px 10px}
+.vacio{border:1.5px dashed var(--lavanda2);border-radius:20px;padding:22px;color:var(--media);display:flex;gap:12px;align-items:center}
+.ahora{background:var(--mantequilla);border-radius:24px;padding:22px 24px}
+.ahora .titulo{font-size:20px;line-height:1.35;margin:0 0 8px;font-weight:500}
+.etqs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px;padding:0;list-style:none}
+.etqs li{font-size:13px;background:var(--panel);border-radius:99px;padding:2px 10px;color:var(--media);display:inline-flex;gap:5px;align-items:center}
+.etqs svg.i{width:14px;height:14px}
+.tira{display:flex;gap:6px}
+.cuadro{flex:1;height:54px;border-radius:12px;background:var(--panel);display:grid;place-items:center;color:var(--verde);min-width:0;position:relative;overflow:hidden}
+.cuadro.corto{flex:.5}
+.cuadro.hecho{background:var(--menta)}
+.cuadro.actual{border:3px solid var(--oro);color:var(--oro)}
+.cuadro.actual svg{animation:gira 2.4s linear infinite;position:relative}
+.cuadro .relleno{position:absolute;left:0;top:0;bottom:0;background:var(--oro);opacity:.22;transition:width 1.5s linear}
+@keyframes gira{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.cuadro.actual svg{animation:none}}
+.pie{display:flex;gap:6px;font-size:12px;color:var(--media);margin-top:6px;text-align:center}
+.pie span{flex:1;min-width:0}.pie .corto{flex:.5}
+.frase{font-size:17px;margin:18px 0 0}
+.cifras{display:flex;gap:28px;flex-wrap:wrap;margin:14px 0 18px}
+.cifras div{font-size:13px;color:var(--media)}.cifras b{display:block;font-size:22px;font-weight:600;color:var(--tinta);font-variant-numeric:tabular-nums;line-height:1.25}
+.espera{list-style:none;margin:0;padding:0;display:grid;gap:8px;counter-reset:turno}
+.espera li{counter-increment:turno;display:grid;grid-template-columns:30px 1fr auto;gap:12px;align-items:center;background:var(--panel);border:1.5px solid var(--linea);border-radius:16px;padding:10px 14px}
+.espera li::before{content:counter(turno);width:30px;height:30px;border-radius:50%;background:var(--lavanda);display:grid;place-items:center;font-weight:600;font-size:14px}
+.espera p{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.espera small{color:var(--media);display:block}
+.espera div{min-width:0}
+.listos{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:18px}
+.video{background:var(--panel);border:1.5px solid var(--linea);border-radius:20px;display:flex;flex-direction:column}
+.video video,.video .sin{width:100%;aspect-ratio:9/16;object-fit:cover;background:var(--lavanda);display:block;border-radius:18px 18px 0 0}
+.video.ancho video,.video.ancho .sin{aspect-ratio:16/9}
+.video .sin{display:grid;place-items:center;padding:14px;text-align:center;color:var(--rojo);background:var(--rosa);font-size:14px}
+.video .texto{padding:12px 14px 14px;display:grid;gap:8px}
+.video p{margin:0;font-size:14px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.video .etqs{margin:0}.video .etqs li{background:var(--lavanda)}
+.acciones{display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start}
+.acciones button,.acciones summary{font-size:13px;padding:5px 10px}
+.video svg.i,.espera svg.i{width:16px;height:16px}
+details.exp{position:relative}
+details.exp summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--tinta);background:var(--tinta);color:var(--fondo);border-radius:99px}
+details.exp summary::-webkit-details-marker{display:none}
+details.exp .menu{position:absolute;left:0;bottom:calc(100% + 6px);z-index:5;width:230px;background:var(--panel);border:1.5px solid var(--lavanda2);border-radius:16px;padding:6px;display:grid;gap:2px}
+details.exp a{display:grid;padding:8px 10px;border-radius:11px;text-decoration:none;color:var(--tinta);font-size:14px}
+details.exp a small{color:var(--media);font-size:12px}
+details.exp a:hover{background:var(--lavanda)}
+#brindis{position:fixed;left:50%;bottom:26px;transform:translate(-50%,80px);background:var(--tinta);color:var(--fondo);padding:10px 18px;border-radius:99px;display:flex;gap:8px;align-items:center;pointer-events:none;opacity:0;z-index:9}
+
+/* «Generando ahora»: cielo con estrellas de la marca, casillas que se llenan y se celebran */
+#lista>div:empty{display:none}
+.ahora{position:relative;overflow:hidden}
+.ahora>*{position:relative}
+.ahora .cielo{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.cielo i{position:absolute;width:5px;height:5px;border-radius:50%;background:var(--oro);opacity:.12}
+.cielo .brillo{position:absolute;top:-30%;bottom:-30%;left:0;width:34%;background:linear-gradient(100deg,transparent,var(--panel),transparent);opacity:.45;transform:skewX(-14deg)}
+.cuadro .relleno{position:absolute;inset:0;width:auto;transform:scaleX(0);transform-origin:0 50%;background:var(--oro);opacity:.24;transition:none}
+.cuadro.hecho{background:var(--panel)}
+.cuadro.hecho .relleno{background:var(--menta);opacity:1}
+.cuadro .chk,.cuadro .giro{position:relative;display:none}
+.cuadro.hecho .chk{display:block}
+.cuadro.actual .giro{display:grid}
+.chk path{stroke-dasharray:1;stroke-dashoffset:0}
+.cuadro.actual svg{animation:none}
+.cuadro.actual .giro svg{animation:gira 2.4s linear infinite}
+.frase{overflow:hidden}.frase span{display:inline-block}
+.cifras b{display:inline-block;transform-origin:0 50%}
+.cifras div{display:grid}
+
+/* foto de referencia */
+.zona .soltar{width:100%;justify-content:flex-start;text-align:left;border:1.5px dashed var(--lavanda2);border-radius:16px;padding:12px 14px;background:none;gap:12px}
+.zona .soltar:hover,.zona.encima .soltar{background:var(--lavanda);border-style:solid}
+.zona .soltar b{display:block;font-weight:600}.zona small{color:var(--media);font-size:13px;display:block;line-height:1.4}
+.zona .soltar svg.i{width:26px;height:26px;color:var(--azul)}
+.zona .puesta{display:grid;grid-template-columns:96px 1fr;gap:12px;align-items:center;background:var(--mantequilla);border-radius:16px;padding:10px}
+.zona .puesta img{width:96px;height:96px;object-fit:cover;border-radius:12px;display:block;background:var(--panel)}
+.zona .puesta b{display:block;font-weight:600}.zona .puesta button{margin-top:8px;font-size:13px;padding:4px 10px}
+.motor.apagado{cursor:not-allowed}.motor.apagado>span{opacity:.45}
+#g-rev img{width:72px;height:72px;object-fit:cover;border-radius:10px;display:block}
+
+#brindis button{border:0;background:var(--fondo);color:var(--tinta);font-weight:600;padding:4px 12px;margin-left:6px}
+.papelera{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--media);margin:18px 0 0}
+.papelera svg.i{width:16px;height:16px}
+
+/* línea de tiempo: escenas seguidas, abajo, a lo ancho */
+body{grid-template-rows:auto 1fr auto}
+.dock{background:var(--panel);border-top:1px solid var(--linea);position:relative;z-index:3}
+.dock-cab{display:flex;align-items:center;gap:12px;padding:10px 28px;flex-wrap:wrap}
+.dock-cab .abrir{border:0;background:none;padding:4px 6px;font-size:17px;font-weight:600;gap:10px}
+.dock-cab .abrir:hover{background:var(--lavanda)}
+.dock-cab .abrir .flecha{transition:transform .3s}
+.dock.cerrada .dock-cab .abrir .flecha{transform:rotate(-90deg)}
+.dock-cab .total{font-size:14px;color:var(--media);font-variant-numeric:tabular-nums}
+.trans{display:inline-flex;background:var(--lavanda);border-radius:99px;padding:3px}
+.trans button{border:0;background:none;padding:5px 12px;font-size:14px;color:var(--media)}
+.trans button[aria-pressed=true]{background:var(--panel);color:var(--tinta);font-weight:600}
+.dock-cab .exportar{background:var(--tinta);color:var(--fondo);border-color:var(--tinta);font-weight:600}
+.dock-cab .exportar:hover{background:var(--azul);border-color:var(--azul);color:#fff}
+.dock-cab .ultimo{font-size:14px;color:var(--azul)}
+.dock-cuerpo{overflow:hidden}
+.dock-in{display:grid;grid-template-columns:auto 1fr;gap:22px;padding:4px 28px 18px}
+.pre{display:grid;gap:6px;justify-items:center}
+.pre .pantalla{position:relative;height:200px;aspect-ratio:9/16;border-radius:16px;overflow:hidden;background:var(--lavanda)}
+.pre .pantalla.ancha{aspect-ratio:16/9}
+.pre video{width:100%;height:100%;object-fit:cover;display:block}
+.pre .reproducir{position:absolute;inset:0;margin:auto;width:54px;height:54px;border-radius:50%;justify-content:center;padding:0;background:var(--panel);border:0;box-shadow:0 6px 20px -8px rgba(20,26,70,.45)}
+.pre .reproducir svg.i{width:22px;height:22px}
+.pre .reloj{font-size:13px;color:var(--media);font-variant-numeric:tabular-nums}
+.pista-caja{overflow-x:auto;overflow-y:hidden;padding:2px 4px 10px;scrollbar-width:thin;scrollbar-color:var(--lavanda2) transparent;min-width:0}
+.pista{position:relative;display:inline-grid;grid-template-rows:26px auto;min-width:100%;padding-right:40px}
+.regla{position:relative;height:26px}
+.regla i{position:absolute;bottom:4px;width:1px;height:6px;background:var(--lavanda2)}
+.regla i.seg{height:10px;background:var(--tenue)}
+.regla span{position:absolute;top:0;line-height:14px;font-size:11px;color:var(--tenue);transform:translateX(-50%);font-variant-numeric:tabular-nums}
+.clips{position:relative;display:flex;gap:6px;align-items:stretch;height:118px}
+.clip{position:relative;flex:none;height:100%;border-radius:16px;overflow:hidden;cursor:grab;background:var(--lavanda) center/auto 100% repeat-x;
+  border:2px solid transparent;transition:border-color .2s}
+.clip:active{cursor:grabbing}
+.clip.sonando{border-color:var(--azul)}
+.clip .etq{position:absolute;left:8px;bottom:8px;display:inline-flex;align-items:center;gap:5px;background:var(--panel);color:var(--tinta);
+  font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;font-variant-numeric:tabular-nums}
+.clip .etq svg.i{width:13px;height:13px}
+.clip .botones{position:absolute;right:6px;top:6px;display:flex;gap:4px;opacity:0;transition:opacity .2s}
+.clip:hover .botones,.clip:focus-within .botones{opacity:1}
+.clip .botones button{background:var(--panel);border:0;padding:4px 9px;font-size:12px;gap:4px}
+.clip .botones button:hover{background:var(--lavanda)}
+.clip .botones svg.i{width:14px;height:14px}
+.clip.espera{background:none;border:2px dashed var(--lavanda2)}
+.clip.generando{background:var(--mantequilla)}
+.clip.falta{background:var(--rosa)}
+.clip .estado{position:absolute;left:10px;right:10px;top:10px;font-size:12.5px;line-height:1.35;color:var(--media);display:flex;gap:6px}
+.clip.generando .estado{color:var(--oro)}.clip.falta .estado{color:var(--rojo)}
+.clip .estado svg.i{width:15px;height:15px;flex:none}
+.clip.generando .estado svg.i{animation:gira 2.4s linear infinite}
+.clip .brillo{position:absolute;top:-20%;bottom:-20%;width:40%;background:linear-gradient(100deg,transparent,var(--panel),transparent);opacity:.5;transform:skewX(-14deg)}
+.clip.fantasma{opacity:.35}
+.cabezal{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--azul);pointer-events:none;border-radius:2px;left:0}
+.cabezal::before{content:"";position:absolute;top:-2px;left:-5px;width:12px;height:12px;border-radius:50%;background:var(--azul)}
+.insertar{position:absolute;top:26px;bottom:0;width:3px;margin-left:-4px;background:var(--azul);border-radius:3px;pointer-events:none}
+.linea-vacia{display:flex;gap:12px;align-items:center;height:118px;padding:0 22px;border:1.5px dashed var(--lavanda2);border-radius:16px;color:var(--media);font-size:15px;max-width:620px}
+.sigue{position:fixed;z-index:10;width:340px;background:var(--panel);border:1.5px solid var(--lavanda2);border-radius:20px;padding:16px;display:grid;gap:12px;
+  box-shadow:0 18px 50px -20px rgba(20,26,70,.5)}
+.sigue .desde{display:grid;grid-template-columns:62px 1fr;gap:12px;align-items:center;font-size:14px;color:var(--media)}
+.sigue .desde i{display:block;width:62px;height:62px;border-radius:12px;background:var(--lavanda) right center/auto 100% no-repeat}
+.sigue .desde b{display:block;color:var(--tinta)}
+.sigue textarea{min-height:92px;font-size:15px}
+.sigue .pie2{display:flex;gap:8px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
+.sigue .pie2 .chips{flex:1 0 100%;flex-wrap:nowrap;margin-bottom:4px}
+.sigue .chip span{padding:4px 11px;font-size:13px}
+.acciones .alinea{border-color:var(--lavanda2);background:var(--lavanda)}
+.acciones .alinea:hover{background:var(--lavanda2)}
+
+
+/* modo Escenas */
+.modos button{padding:10px 6px;gap:7px}
+.modos small{font-size:11.5px}
+.interruptor{display:grid;grid-template-columns:46px 1fr;gap:12px;align-items:start;cursor:pointer;background:color-mix(in srgb,var(--panel) 80%,transparent);border:1.5px solid var(--linea);border-radius:18px;padding:12px 14px}
+.interruptor input{position:absolute;opacity:0}
+.interruptor .sw{width:44px;height:26px;border-radius:99px;background:var(--lavanda2);position:relative;transition:background .25s;margin-top:2px}
+.interruptor .sw i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--panel);transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
+.interruptor input:checked+.sw{background:var(--azul)}
+.interruptor input:checked+.sw i{transform:translateX(18px)}
+.interruptor input:focus-visible+.sw{outline:2px solid var(--azul);outline-offset:2px}
+.interruptor b{display:block;font-weight:600}.interruptor small{display:block;font-size:13px;color:var(--media);line-height:1.4}
+.esc-lista{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.esc{position:relative;display:grid;grid-template-columns:34px 1fr;gap:12px;background:color-mix(in srgb,var(--panel) 88%,transparent);border:1.5px solid var(--linea);border-radius:20px;padding:12px 12px 12px 12px}
+.esc .num{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--lavanda);font-weight:650;font-size:15px}
+.esc .num svg.i{width:17px;height:17px}
+.esc.generando{border-color:var(--oro);background:color-mix(in srgb,var(--mantequilla) 80%,transparent)}
+.esc.generando .num{background:var(--oro);color:var(--panel)}
+.esc.generando .num svg.i{animation:gira 2.4s linear infinite}
+.esc.listo .num{background:var(--menta);color:var(--verde)}
+.esc.fallo{border-color:var(--rosa)}.esc.fallo .num{background:var(--rosa);color:var(--rojo)}
+.esc .cuerpo{display:grid;gap:8px;min-width:0}
+.esc textarea{min-height:70px;font-size:15.5px;padding:10px 12px}
+.esc textarea:disabled{opacity:1;background:none;border-color:transparent;padding:4px 0;resize:none;color:var(--tinta)}
+.esc .abajo{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.esc .abajo .chips{gap:6px}.esc .chip span{padding:3px 10px;font-size:13px}
+.esc .estado{font-size:13.5px;color:var(--media);display:flex;align-items:center;gap:6px;margin-right:auto}
+.esc .estado svg.i{width:15px;height:15px}
+.esc.generando .estado{color:var(--oro)}.esc.listo .estado{color:var(--verde)}.esc.fallo .estado{color:var(--rojo)}
+.esc .barrita{height:5px;border-radius:9px;background:var(--panel);overflow:hidden}
+.esc .barrita i{display:block;height:100%;width:0;background:var(--oro);border-radius:9px;transition:width 1.5s linear}
+.esc .tira-mini{height:52px;border-radius:10px;background:var(--lavanda) left center/auto 100% repeat-x}
+.esc .quitar{position:absolute;top:8px;right:8px;border:0;background:none;padding:4px;color:var(--tenue)}
+.esc .quitar:hover{color:var(--rojo);background:var(--rosa)}
+.esc .quitar svg.i{width:15px;height:15px}
+.esc-mas{justify-content:center;border:1.5px dashed var(--lavanda2);background:none;border-radius:18px;padding:12px;color:var(--azul);font-weight:600}
+.esc-mas:hover{border-style:solid}
+.esc-resumen{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:start;background:color-mix(in srgb,var(--lavanda) 85%,transparent);border-radius:18px;padding:14px 16px;font-size:15px;line-height:1.45}
+.esc-resumen svg.i{width:22px;height:22px;color:var(--azul);margin-top:1px}
+.esc-resumen b{font-weight:650}
+.esc-resumen small{display:block;color:var(--media);font-size:13.5px;margin-top:2px}
+.esc-reloj{font-variant-numeric:tabular-nums}
+#escenas .fila{grid-template-columns:96px 1fr}
+
+@media (max-width:900px){
+  .dock{position:static}.dock-cab,.dock-in{padding-left:16px;padding-right:16px}.dock-in{grid-template-columns:1fr}
+  body{display:block;overflow:auto}
+  .app{grid-template-columns:1fr}.lado{overflow:visible;padding:20px 16px}
+  #panel{border-right:0;border-bottom:1px solid var(--linea)}.navega{position:static}
+  .barra{padding:12px 16px}.sello{display:none}.fila{grid-template-columns:1fr}
+}
+
+/* ---- capa artística: un estudio bajo las estrellas. El logo de JMD es la Osa Mayor con cuerdas de arpa:
+   el fondo es ese cielo (amanecer pastel de día, noche en modo oscuro) y cada toque suena a una cuerda. */
+:root{--cielo1:#e9edff;--cielo2:#f6f0ff;--cielo3:#fff3e3;--estrella:#d9a63a;--trazo:#9ea9e8}
+@media (prefers-color-scheme:dark){:root{--cielo1:#0c1030;--cielo2:#161a46;--cielo3:#2b2350;--estrella:#f3d27a;--trazo:#4a56a8}}
+body{background:var(--cielo1)}
+.firmamento{background:linear-gradient(168deg,var(--cielo1) 0%,var(--cielo2) 52%,var(--cielo3) 100%)}
+.firmamento{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.firmamento .polvo i{position:absolute;width:3px;height:3px;border-radius:50%;background:var(--estrella);opacity:.28}
+.osa{width:150px;height:auto;margin-left:22px;overflow:visible;flex:none}
+.osa line{stroke:var(--trazo);stroke-width:1.3;stroke-linecap:round;stroke-dasharray:2 7}
+.osa circle{fill:var(--estrella)}
+.osa .halo{fill:var(--estrella);opacity:0}
+.barra,.app,.dock{position:relative;z-index:1}
+.barra{background:color-mix(in srgb,var(--panel) 62%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom-color:color-mix(in srgb,var(--linea) 70%,transparent)}
+.dock{background:color-mix(in srgb,var(--panel) 74%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+#panel{border-right-color:color-mix(in srgb,var(--linea) 60%,transparent)}
+.video,.espera li,.motor>span,textarea,.chip span{background:color-mix(in srgb,var(--panel) 86%,transparent)}
+.lado::-webkit-scrollbar-thumb{border-color:transparent}
+.vacio{background:color-mix(in srgb,var(--panel) 78%,transparent)}
+/* toques: lo que se presiona cede un poco, como una tecla blanda */
+button,.chip span,.motor>span,details.exp summary{transition:transform .16s cubic-bezier(.3,1.6,.5,1),background-color .2s,border-color .2s}
+button:active:not(:disabled),.chip:active span,.motor:active>span,details.exp summary:active{transform:scale(.95)}
+.chip input:checked+span{box-shadow:0 0 0 3px color-mix(in srgb,var(--lavanda2) 45%,transparent)}
+.motor input:checked+span{box-shadow:0 8px 24px -14px color-mix(in srgb,var(--azul) 60%,transparent)}
+.marca{letter-spacing:-.02em}
+.chispita{position:fixed;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;background:var(--estrella);pointer-events:none;z-index:30}
+.tono{display:inline-flex;align-items:center;gap:8px;border:0;background:color-mix(in srgb,var(--lavanda) 80%,transparent);color:var(--media);font-size:14px;padding:6px 12px}
+.tono[aria-pressed=false]{color:var(--tenue)}
+.tono .ondas{transition:opacity .2s}.tono[aria-pressed=false] .ondas{opacity:0}
+@media (max-width:900px){.osa{display:none}}
+
+/* liviano al hacer scroll */
+.barra{background:color-mix(in srgb,var(--panel) 93%,transparent)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.dock{background:color-mix(in srgb,var(--panel) 96%,transparent)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.firmamento .polvo i{animation:titila 4s ease-in-out infinite alternate;will-change:opacity}
+@keyframes titila{from{opacity:.06}to{opacity:.5}}
+@media (prefers-reduced-motion:reduce){.firmamento .polvo i{animation:none}}
+.video{content-visibility:auto;contain-intrinsic-size:auto 430px}
+.lado{overscroll-behavior:contain}
+</style></head><body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-globo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.8 5.6 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.6-3.8-9S9.5 5.5 12 3z"/></symbol>
+  <symbol id="i-tam" viewBox="0 0 24 24"><path d="M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6"/></symbol>
+  <symbol id="i-forma" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/></symbol>
+  <symbol id="i-reloj" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-dado" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h.01M15 15h.01M15 9h.01M9 15h.01M12 12h.01"/></symbol>
+  <symbol id="i-cola" viewBox="0 0 24 24"><path d="M4 6h11M4 12h11M4 18h7M18 14v6M15 17h6"/></symbol>
+  <symbol id="i-chispa" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8"/></symbol>
+  <symbol id="i-peli" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/></symbol>
+  <symbol id="i-alto" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+  <symbol id="i-quitar" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-otra" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 13.7-5.7L20 8M20 4v4h-4M20 12a8 8 0 0 1-13.7 5.7L4 16M4 20v-4h4"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-ojo" viewBox="0 0 24 24"><path d="M12 4l9 16H3L12 4zM12 10v4M12 17h.01"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/></symbol>
+  <symbol id="i-rayo" viewBox="0 0 24 24"><path d="M13 3L5 13h6l-1 8 8-10h-6l1-8z"/></symbol>
+  <symbol id="i-gema" viewBox="0 0 24 24"><path d="M6 4h12l3 5-9 11L3 9l3-5zM3 9h18M9 4l-1 5 4 11 4-11-1-5"/></symbol>
+  <symbol id="i-pasos" viewBox="0 0 24 24"><path d="M4 6h2M4 12h2M4 18h2M10 6h10M10 12h10M10 18h10"/></symbol>
+  <symbol id="i-sonido" viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4H4zM16.5 9a4 4 0 0 1 0 6"/></symbol>
+  <symbol id="i-sig" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-atras" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+  <symbol id="i-foto" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 16l4.5-4.5 4 4 2.5-2.5L20 18M15 9h.01"/></symbol>
+  <symbol id="i-exp" viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6"/></symbol>
+  <symbol id="i-linea" viewBox="0 0 24 24"><rect x="3" y="7" width="7" height="10" rx="2"/><rect x="12" y="7" width="9" height="10" rx="2"/><path d="M7 3v2M7 19v2"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5-11-6.5z"/></symbol>
+  <symbol id="i-pausa" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+  <symbol id="i-mas" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-bajar" viewBox="0 0 24 24"><path d="M12 4v11M8 11l4 4 4-4M5 19h14"/></symbol>
+  <symbol id="i-flecha" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+</defs></svg>
+<div class="firmamento" aria-hidden="true">
+  <div class="polvo"></div>
+</div>
+
+
+<header class="barra">
+  <!--LOGO-->
+  <div class="marca">JM VideoGen<small>Videos cortos hechos en tu computadora</small></div>
+  <svg class="osa" viewBox="8 30 330 156" aria-hidden="true">
+    <line x1="22" y1="44" x2="96" y2="66"/><line x1="96" y1="66" x2="158" y2="78"/><line x1="158" y1="78" x2="222" y2="100"/>
+    <line x1="222" y1="100" x2="318" y2="98"/><line x1="318" y1="98" x2="322" y2="172"/><line x1="322" y1="172" x2="232" y2="166"/>
+    <line x1="232" y1="166" x2="222" y2="100"/>
+    <g class="estrellas">
+      <g><circle class="halo" cx="22" cy="44" r="12"/><circle cx="22" cy="44" r="3.4"/></g>
+      <g><circle class="halo" cx="96" cy="66" r="12"/><circle cx="96" cy="66" r="3.8"/></g>
+      <g><circle class="halo" cx="158" cy="78" r="12"/><circle cx="158" cy="78" r="3.6"/></g>
+      <g><circle class="halo" cx="222" cy="100" r="12"/><circle cx="222" cy="100" r="2.8"/></g>
+      <g><circle class="halo" cx="318" cy="98" r="12"/><circle cx="318" cy="98" r="4.2"/></g>
+      <g><circle class="halo" cx="322" cy="172" r="12"/><circle cx="322" cy="172" r="3.6"/></g>
+      <g><circle class="halo" cx="232" cy="166" r="12"/><circle cx="232" cy="166" r="3.2"/></g>
+    </g>
+  </svg>
+  <span class="hueco"></span>
+  <a class="tono" href="/foto-viva/" title="Anima una foto en el navegador, para PCs básicas" style="text-decoration:none;color:var(--azul)"><svg class="i"><use href="#i-foto"/></svg><span>Foto viva</span></a>
+  <button type="button" class="tono" id="tono" aria-pressed="true" title="Sonidos al tocar"><svg class="i" viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4H4z"/><path class="ondas" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/></svg><span>Sonido</span></button>
+  <span class="sello"><svg class="i"><use href="#i-cpu"/></svg>Todo se genera aquí, sin internet</span>
+</header>
+
+<div class="app">
+<div id="panel" class="lado">
+  <div class="modos" role="group" aria-label="Modo de trabajo">
+    <span class="pastilla"></span>
+    <button type="button" data-modo="expres" aria-pressed="true"><svg class="i"><use href="#i-rayo"/></svg><span>Exprés<small>Escribe y listo</small></span></button>
+    <button type="button" data-modo="guiado" aria-pressed="false"><svg class="i"><use href="#i-pasos"/></svg><span>Paso a paso<small>Tú decides cada cosa</small></span></button>
+    <button type="button" data-modo="escenas" aria-pressed="false"><svg class="i"><use href="#i-linea"/></svg><span>Escenas<small>Una historia</small></span></button>
+  </div>
+
+  <!-- EXPRÉS -->
+  <form class="vista" id="expres">
+    <fieldset class="motores"><legend hidden>Motor</legend>
+      <label class="motor"><input type="radio" name="motor-x" value="wan" checked><span><b><svg class="i"><use href="#i-rayo"/></svg>Rápido</b><small>Wan 1.3B. Solo procesador, sin sonido.</small></span></label>
+      <label class="motor h3"><input type="radio" name="motor-x" value="h3"><span><b><svg class="i"><use href="#i-gema"/></svg>Calidad</b><small>H3. Con sonido, usa la tarjeta gráfica.</small></span></label>
+    </fieldset>
+    <label class="interruptor liviano-sw"><input type="checkbox" class="liviano"><span class="sw"><i></i></span>
+      <span><b>Modo liviano · PC de 4 GB</b><small>Hace la mitad de los cuadros y rellena el resto. Usa unos 1,3 GB en vez de 2,3 GB y tarda un tercio menos.</small></span></label>
+    <label><h2 style="margin-bottom:10px">¿Qué quieres ver?</h2>
+      <textarea class="grande es" placeholder="Un cachorro corre por el jardín, visto de lado, con una cerca de madera al fondo." required></textarea></label>
+    <div class="zona">
+      <input type="file" accept="image/jpeg,image/png,image/webp" hidden>
+      <button type="button" class="soltar"><svg class="i"><use href="#i-foto"/></svg><span><b>Usar una foto de referencia</b><small>Opcional. El video empezará desde tu foto. Arrástrala aquí o elige un archivo.</small></span></button>
+      <div class="puesta" hidden><img alt="Foto de referencia"><div><b>El video empezará desde esta foto</b><small>Con foto se usa el motor de calidad (H3).</small><button type="button" class="rojo quitar-foto"><svg class="i"><use href="#i-quitar"/></svg>Quitar la foto</button></div></div>
+    </div>
+    <p class="resumen"><svg class="i"><use href="#i-reloj"/></svg><span id="x-resumen"></span></p>
+    <p class="aviso" id="x-nota" hidden></p>
+    <button class="principal" id="x-crear"><svg class="i"><use href="#i-rayo"/></svg><span>Crear video</span></button>
+  </form>
+
+  <!-- ESCENAS -->
+  <form class="vista" id="escenas" hidden>
+    <div><h2>Tu historia, escena por escena</h2>
+      <p class="ayuda">Escribe qué pasa en cada parte. Se hacen una tras otra y van entrando solas a la línea de tiempo.</p></div>
+    <label class="interruptor"><input type="checkbox" id="e-sigue" checked><span class="sw"><i></i></span>
+      <span><b>Cada escena sigue a la anterior</b><small>La siguiente empieza en el último cuadro de la anterior, así se ve como un solo video. Usa el motor de calidad (H3), con sonido.</small></span></label>
+    <div class="fila" id="e-fila-motor" hidden><span><svg class="i"><use href="#i-cpu"/></svg>Motor</span>
+      <fieldset class="chips"><legend hidden>Motor</legend>
+        <label class="chip"><input type="radio" name="e-motor" value="wan"><span>Rápido</span></label>
+        <label class="chip"><input type="radio" name="e-motor" value="h3" checked><span>Calidad</span></label></fieldset></div>
+    <label class="interruptor liviano-sw" id="e-liviano"><input type="checkbox" class="liviano"><span class="sw"><i></i></span>
+      <span><b>Modo liviano · PC de 4 GB</b><small>Hace la mitad de los cuadros y rellena el resto. Usa unos 1,3 GB en vez de 2,3 GB y tarda un tercio menos.</small></span></label>
+    <div class="fila"><span><svg class="i"><use href="#i-forma"/></svg>Formato</span>
+      <fieldset class="chips"><legend hidden>Formato</legend>
+        <label class="chip"><input type="radio" name="e-ori" value="v" checked><span>Vertical</span></label>
+        <label class="chip"><input type="radio" name="e-ori" value="h"><span>Horizontal</span></label></fieldset></div>
+    <div class="zona">
+      <input type="file" accept="image/jpeg,image/png,image/webp" hidden>
+      <button type="button" class="soltar"><svg class="i"><use href="#i-foto"/></svg><span><b>Foto de inicio</b><small>Opcional. La escena 1 empezará desde tu foto. Arrástrala aquí o elige un archivo.</small></span></button>
+      <div class="puesta" hidden><img alt="Foto de inicio"><div><b>La escena 1 empieza desde esta foto</b><small>Con foto se usa el motor de calidad (H3).</small><button type="button" class="rojo quitar-foto"><svg class="i"><use href="#i-quitar"/></svg>Quitar la foto</button></div></div>
+    </div>
+    <ol class="esc-lista" id="e-lista"></ol>
+    <button type="button" class="esc-mas" id="e-mas"><svg class="i"><use href="#i-mas"/></svg>Agregar escena</button>
+    <div class="esc-resumen" id="e-resumen" role="status"></div>
+    <fieldset class="chips" id="e-linea" hidden><legend hidden>Línea de tiempo</legend>
+      <label class="chip"><input type="radio" name="e-linea" value="nueva" checked><span>Empezar la línea de nuevo</span></label>
+      <label class="chip"><input type="radio" name="e-linea" value="agregar"><span>Agregar al final de la línea</span></label></fieldset>
+    <button class="principal" id="e-crear"><svg class="i"><use href="#i-chispa"/></svg><span>Crear escenas</span></button>
+    <button type="button" class="texto" id="e-nueva" hidden>Empezar otra historia</button>
+  </form>
+
+  <!-- PASO A PASO -->
+  <form class="vista" id="guiado" hidden style="flex:1;grid-template-rows:auto 1fr auto">
+    <ol class="riel"><i></i>
+      <li><button type="button" data-ir="0"><b>1</b>Motor</button></li>
+      <li><button type="button" data-ir="1"><b>2</b>Escena</button></li>
+      <li><button type="button" data-ir="2"><b>3</b>Inglés</button></li>
+      <li><button type="button" data-ir="3"><b>4</b>Formato</button></li>
+      <li><button type="button" data-ir="4"><b>5</b>Revisar</button></li>
+    </ol>
+    <div class="etapas">
+      <section class="etapa" data-i="0">
+        <h2>Elige el motor</h2>
+        <fieldset class="motores" style="grid-template-columns:1fr"><legend hidden>Motor</legend>
+          <label class="motor"><input type="radio" name="motor-g" value="wan" checked><span><b><svg class="i"><use href="#i-rayo"/></svg>Rápido, con Wan 1.3B</b><small>Solo usa el procesador y unos 2,5 GB de memoria. De 2 a 18 minutos. Sin sonido, 16 cuadros por segundo.</small></span></label>
+          <label class="motor h3"><input type="radio" name="motor-g" value="h3"><span><b><svg class="i"><use href="#i-gema"/></svg>Calidad, con MiniMax H3</b><small>Más detalle y con sonido. Usa la tarjeta gráfica de la Mac y unos 5 GB. De 3 a 13 minutos.</small></span></label>
+        </fieldset>
+        <label class="interruptor liviano-sw"><input type="checkbox" class="liviano"><span class="sw"><i></i></span>
+      <span><b>Modo liviano · PC de 4 GB</b><small>Hace la mitad de los cuadros y rellena el resto. Usa unos 1,3 GB en vez de 2,3 GB y tarda un tercio menos.</small></span></label>
+      </section>
+      <section class="etapa" data-i="1" hidden>
+        <h2><label for="g-es">Describe la escena</label></h2>
+        <textarea id="g-es" class="grande es" placeholder="Un cachorro corre por el jardín, visto de lado, con una cerca de madera al fondo."></textarea>
+        <p class="ayuda">Di qué se ve, qué se mueve y desde dónde lo mira la cámara. Una sola cosa en movimiento sale mejor.</p>
+        <div class="zona">
+      <input type="file" accept="image/jpeg,image/png,image/webp" hidden>
+      <button type="button" class="soltar"><svg class="i"><use href="#i-foto"/></svg><span><b>Usar una foto de referencia</b><small>Opcional. El video empezará desde tu foto. Arrástrala aquí o elige un archivo.</small></span></button>
+      <div class="puesta" hidden><img alt="Foto de referencia"><div><b>El video empezará desde esta foto</b><small>Con foto se usa el motor de calidad (H3).</small><button type="button" class="rojo quitar-foto"><svg class="i"><use href="#i-quitar"/></svg>Quitar la foto</button></div></div>
+    </div>
+      </section>
+      <section class="etapa" data-i="2" hidden>
+        <h2><label for="g-en">Revisa el inglés</label></h2>
+        <textarea id="g-en" style="min-height:128px" placeholder="Aquí aparece la traducción. Puedes corregirla."></textarea>
+        <p class="aviso" id="g-nota"></p>
+      </section>
+      <section class="etapa" data-i="3" hidden>
+        <h2>Elige cómo lo quieres</h2>
+        <div class="fila"><span><svg class="i"><use href="#i-tam"/></svg>Tamaño</span>
+          <fieldset class="chips"><legend hidden>Tamaño</legend>
+            <label class="chip"><input type="radio" name="tam" value="chico" checked><span>Chico <small id="t-chico"></small></span></label>
+            <label class="chip"><input type="radio" name="tam" value="grande"><span>Grande <small id="t-grande"></small></span></label></fieldset></div>
+        <div class="fila"><span><svg class="i"><use href="#i-forma"/></svg>Formato</span>
+          <fieldset class="chips"><legend hidden>Formato</legend>
+            <label class="chip"><input type="radio" name="ori" value="v" checked><span>Vertical</span></label>
+            <label class="chip"><input type="radio" name="ori" value="h"><span>Horizontal</span></label></fieldset></div>
+        <div class="fila"><span><svg class="i"><use href="#i-reloj"/></svg>Duración</span>
+          <fieldset class="chips"><legend hidden>Duración</legend>
+            <label class="chip"><input type="radio" name="dur" value="1"><span>1 s</span></label>
+            <label class="chip"><input type="radio" name="dur" value="2" checked><span>2 s</span></label>
+            <label class="chip"><input type="radio" name="dur" value="3"><span>3 s</span></label>
+            <label class="chip" id="dur-4"><input type="radio" name="dur" value="4"><span>4 s</span></label>
+            <label class="chip" id="dur-6"><input type="radio" name="dur" value="6"><span>6 s <small>solo calidad</small></span></label></fieldset></div>
+        <div class="fila"><span><svg class="i"><use href="#i-dado"/></svg>Variante</span>
+          <div class="semilla"><input type="number" id="semilla" value="2711" min="0" max="2147483647" aria-label="Número de variante">
+            <button type="button" id="otra"><svg class="i"><use href="#i-otra"/></svg>Otra</button></div></div>
+        <p class="ayuda">El mismo texto con otro número de variante da un video distinto.</p>
+      </section>
+      <section class="etapa" data-i="4" hidden>
+        <h2>Revisa y ponlo en la cola</h2>
+        <dl class="rev" id="g-rev"></dl>
+      </section>
+    </div>
+    <div class="navega">
+      <button type="button" class="atras" id="g-atras"><svg class="i"><use href="#i-atras"/></svg>Atrás</button>
+      <button type="submit" class="principal" id="g-sig"><span>Siguiente</span><svg class="i"><use href="#i-sig"/></svg></button>
+    </div>
+  </form>
+</div>
+
+<div id="lista" class="lado"></div>
+</div>
+
+<section class="dock" id="dock" aria-label="Línea de tiempo">
+  <div class="dock-cab">
+    <button type="button" class="abrir" id="d-abrir" aria-expanded="true"><svg class="i flecha"><use href="#i-flecha"/></svg><svg class="i"><use href="#i-linea"/></svg>Línea de tiempo</button>
+    <span class="total" id="d-total"></span>
+    <span class="hueco"></span>
+    <a class="ultimo" id="d-ultimo" hidden></a>
+    <span class="trans" role="group" aria-label="Paso entre escenas">
+      <button type="button" data-t="corte" aria-pressed="true">Corte</button>
+      <button type="button" data-t="fundido" aria-pressed="false">Fundido</button>
+    </span>
+    <button type="button" class="exportar" id="d-exportar"><svg class="i"><use href="#i-exp"/></svg>Exportar clip</button>
+  </div>
+  <div class="dock-cuerpo" id="d-cuerpo">
+    <div class="dock-in">
+      <div class="pre">
+        <div class="pantalla" id="d-pantalla"><video id="d-video" playsinline preload="metadata"></video>
+          <button type="button" class="reproducir" id="d-play" aria-label="Reproducir la línea"><svg class="i"><use href="#i-play"/></svg></button></div>
+        <span class="reloj" id="d-reloj">0:00 / 0:00</span>
+      </div>
+      <div class="pista-caja" id="d-caja"><div class="pista" id="d-pista"><div class="regla" id="d-regla"></div><div class="clips" id="d-clips"></div></div></div>
+    </div>
+  </div>
+</section>
+
+<div id="brindis" role="status"><svg class="i"><use href="#i-ok"/></svg><span></span><button type="button" hidden></button></div>
+
+<script src="/gsap.min.js"></script>
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const ic=n=>`<svg class="i"><use href="#i-${n}"/></svg>`;
+const mmss=s=>{s=Math.round(s);const m=Math.floor(s/60);return m?`${m} min ${String(s%60).padStart(2,'0')} s`:`${s} s`};
+const mins=s=>{const m=Math.max(1,Math.round(s/60));return m===1?'cerca de 1 minuto':`unos ${m} minutos`};
+const falta=s=>(Math.round(s/60)<=1?'Le falta ':'Le faltan ')+mins(s);
+const gb=x=>x.toFixed(1).replace('.',',')+' GB';
+const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// GSAP: si no cargó o la persona pidió menos movimiento, todo aparece sin animar
+const G=window.gsap&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&!location.search.includes('sinanim')?window.gsap:null;
+
+// ---------- estado del formulario
+const TAM={wan:{chico:[320,576],grande:[480,832]},h3:{chico:[384,672],grande:[512,896]}};
+const H3_SEG={chico:{1:195,2:450,3:510,4:565,6:930},grande:{1:260,2:579,3:760,4:1100,6:2100}};   // 2 s medido; 1 y 3 s estimados
+const MOTOR={wan:'Rápido (Wan 1.3B)',h3:'Calidad (H3)'};
+const S={liviano:(()=>{try{return localStorage.getItem('jmvg-liviano')==='si'}catch(e){return false}})(),modo:'expres',motor:'wan',es:'',en:'',enTocado:false,traducido:'',faltan:[],tam:'chico',ori:'v',dur:2,semilla:2711,etapa:0,foto:null};
+function segundos(motor,tam,dur,liv=S.liviano){if(motor==='h3')return H3_SEG[tam][dur]||H3_SEG[tam][3]*dur/3;
+  const [w,h]=TAM.wan[tam], f=liv?dur*8+1:dur*16+1, T=((f-1)/4+1)*(w/16)*(h/16);return 15+4*(0.00402*T+5.51e-7*T*T)+6.1*f*(w*h/1e6)}
+function medidas(){let [w,h]=TAM[S.motor][S.tam];if(S.ori==='h')[w,h]=[h,w];return [w,h]}
+
+function pintarForm(){
+  if(S.foto)S.motor='h3';
+  if(S.motor!=='h3'&&S.dur>3)S.dur=3;
+  document.querySelector('#dur-6').hidden=document.querySelector('#dur-4').hidden=S.motor!=='h3';
+  $$('input[name=motor-x],input[name=motor-g]').forEach(i=>{i.checked=i.value===S.motor;
+    const no=!!S.foto&&i.value==='wan';i.disabled=no;i.closest('.motor').classList.toggle('apagado',no)});
+  ['tam','ori','dur'].forEach(n=>$$(`input[name=${n}]`).forEach(i=>i.checked=i.value===String(S[n])));
+  $$('.zona').forEach(z=>{z.querySelector('.soltar').hidden=!!S.foto;z.querySelector('.puesta').hidden=!S.foto;if(S.foto)z.querySelector('img').src=S.foto.url});
+  $$('textarea.es').forEach(a=>a.placeholder=S.foto?'Di qué se mueve en la foto: parpadea despacio y mueve la cola.':'Un cachorro corre por el jardín, visto de lado, con una cerca de madera al fondo.');
+  $$('textarea.es').forEach(t=>{if(t.value!==S.es)t.value=S.es});
+  $('#t-chico').textContent=TAM[S.motor].chico.join(' × '); $('#t-grande').textContent=TAM[S.motor].grande.join(' × ');
+  $$('input.liviano').forEach(i=>i.checked=S.liviano);
+  $$('#expres .liviano-sw, #guiado .liviano-sw').forEach(l=>l.hidden=S.motor!=='wan');
+  $('#x-resumen').textContent=`Saldrá chico, ${S.foto&&S.ori==='h'?'horizontal':'vertical'} y de 2 segundos${S.motor==='h3'?', con sonido':''}${S.motor==='wan'&&S.liviano?', en modo liviano':''}${S.foto?', desde tu foto':''}. Tarda ${mins(segundos(S.motor,'chico',2))}.`;
+  const [w,h]=medidas();
+  $('#g-rev').innerHTML=[['Motor',MOTOR[S.motor]],['Escena',esc(S.es)||'<em>Falta escribirla</em>'],['Inglés',esc(S.en)||'<em>Falta la traducción</em>'],
+    ['Tamaño',`${S.tam==='chico'?'Chico':'Grande'}, ${w} × ${h}`],['Duración',`${S.dur} s${S.motor==='h3'?', con sonido':''}`],['Variante',S.semilla],
+    ...(S.motor==='wan'&&S.liviano?[['Modo','Liviano, para PC de 4 GB']]:[]),['Tardará',`${mins(segundos(S.motor,S.tam,S.dur))} cuando le toque`],...(S.foto?[['Foto',`<img src="${S.foto.url}" alt="Foto de referencia">`]]:[])].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}
+$$('input[name=motor-x],input[name=motor-g]').forEach(i=>i.addEventListener('change',()=>{S.motor=i.value;pintarForm()}));
+$$('textarea.es').forEach(t=>t.addEventListener('input',()=>{S.es=t.value;$$('textarea.es').forEach(o=>{if(o!==t)o.value=S.es})}));
+$('#g-en').addEventListener('input',()=>{S.en=$('#g-en').value;S.enTocado=S.en.trim()!==''});
+['tam','ori','dur'].forEach(n=>$$(`input[name=${n}]`).forEach(i=>i.addEventListener('change',()=>{S[n]=n==='dur'?+i.value:i.value;pintarForm()})));
+$('#semilla').addEventListener('input',()=>{S.semilla=+$('#semilla').value||0;pintarForm()});
+$('#otra').onclick=()=>{S.semilla=Math.floor(Math.random()*1e6);$('#semilla').value=S.semilla;pintarForm()};
+
+let tlB=null;
+function brindis(t,accion){const b=document.querySelector('#brindis'), bt=b.querySelector('button'), espera=accion?5:1.8;
+  b.querySelector('span').textContent=t; bt.hidden=!accion; b.style.pointerEvents=accion?'auto':'none';
+  if(accion){bt.textContent=accion.texto;bt.onclick=()=>{bt.hidden=true;accion.fn()}}
+  if(G){if(tlB)tlB.kill();tlB=G.timeline().to(b,{y:-80,opacity:1,duration:.35,ease:'back.out(1.6)'}).to(b,{y:0,opacity:0,duration:.3,ease:'power2.in'},'+='+espera)}
+  else{b.style.opacity=1;b.style.transform='translate(-50%,0)';clearTimeout(brindis.t);brindis.t=setTimeout(()=>{b.style.opacity='';b.style.transform=''},espera*1000+400)}}
+function nota(el,clase,icono,html){el.hidden=false;el.className='aviso '+clase;el.innerHTML=ic(icono)+`<span>${html}</span>`}
+
+// ---------- foto de referencia: se sube al servidor local y el video (H3) empieza desde ella
+async function subirFoto(archivo){
+  if(!archivo||!/^image\/(jpeg|png|webp)$/.test(archivo.type)){brindis('Usa una foto JPG, PNG o WebP');return}
+  brindis('Subiendo la foto…');
+  let d;try{d=await (await fetch('/api/foto',{method:'POST',headers:{'Content-Type':archivo.type},body:archivo})).json()}catch(e){d={error:'No pude subir la foto.'}}
+  if(d.error){brindis(d.error);return}
+  S.foto=d;S.motor='h3';S.ori=d.ancho>d.alto?'h':'v';pintarForm();brindis('Foto lista. Se usará el motor de calidad');
+  if(G)$$('.zona .puesta').forEach(p=>{if(p.offsetParent)G.from(p,{scale:.9,opacity:0,duration:.45,ease:'back.out(1.8)',clearProps:'all'})})}
+$$('.zona').forEach(z=>{const inp=z.querySelector('input');
+  z.querySelector('.soltar').onclick=()=>inp.click();
+  inp.onchange=()=>{subirFoto(inp.files[0]);inp.value=''};
+  z.querySelector('.quitar-foto').onclick=()=>{S.foto=null;pintarForm();brindis('Foto quitada')};
+  z.addEventListener('dragover',e=>{e.preventDefault();z.classList.add('encima')});
+  z.addEventListener('dragleave',()=>z.classList.remove('encima'));
+  z.addEventListener('drop',e=>{e.preventDefault();z.classList.remove('encima');subirFoto(e.dataTransfer.files[0])})});
+
+// ---------- traducción (Apertium por reglas, en el servidor)
+async function traducir(){const es=S.es.trim(), n=$('#g-nota');
+  if(!es)return false; if(es===S.traducido)return true;
+  nota(n,'','globo','Traduciendo…');
+  try{const d=await (await fetch('/api/traducir',{method:'POST',body:JSON.stringify({es})})).json();
+    if(d.error){nota(n,'mal','ojo',esc(d.error)+' Escribe el inglés a mano.');return false}
+    S.en=d.en;S.enTocado=false;S.traducido=es;S.faltan=d.sin_traducir;$('#g-en').value=d.en;
+    if(d.sin_traducir.length)nota(n,'ojo','ojo',`El traductor no conoce <b>${d.sin_traducir.map(esc).join(', ')}</b>. Corrígelas aquí arriba.`);
+    else nota(n,'','ok','El modelo solo entiende inglés. Se tradujo por reglas con Apertium, sin IA ni internet. Revísalo.');
+    return true}
+  catch(e){nota(n,'mal','ojo','No pude hablar con el traductor. Escribe el inglés a mano.');return false}}
+
+async function encolar(tam,ori,dur,semilla){let [w,h]=TAM[S.motor][tam];if(ori==='h')[w,h]=[h,w];
+  const r=await fetch('/api/cola',{method:'POST',body:JSON.stringify({motor:S.motor,prompt_es:S.es.trim(),prompt_en:S.en.trim(),ancho:w,alto:h,dur,semilla,foto:S.foto&&S.motor==='h3'?S.foto.foto:null,liviano:S.liviano&&S.motor==='wan'})});
+  const d=await r.json(); if(d.error)return d.error; brindis('Puesto en la cola'); tic(); return null}
+
+// ---------- modo exprés
+$('#expres').addEventListener('submit',async e=>{e.preventDefault();const b=$('#x-crear'), n=$('#x-nota');
+  if(!S.es.trim())return; b.disabled=true; n.hidden=true;
+  const ok=S.enTocado&&S.traducido===S.es.trim()?true:await traducir();
+  if(!ok){b.disabled=false;nota(n,'mal','ojo','El traductor no respondió. Abre Docker o usa «Paso a paso» para escribir el inglés.');return}
+  const err=await encolar('chico',S.foto?S.ori:'v',2,Math.floor(Math.random()*1e6)); b.disabled=false;
+  if(err){nota(n,'mal','ojo',esc(err));return}
+  if(S.faltan.length)nota(n,'ojo','ojo',`El traductor no conoció <b>${S.faltan.map(esc).join(', ')}</b>. Si el video sale raro, corrige el inglés en «Paso a paso».`);
+  if(G)G.fromTo(b,{scale:.96},{scale:1,duration:.5,ease:'elastic.out(1,.5)'})});
+
+// ---------- modo paso a paso
+const ETAPAS=5;
+function riel(){$$('.riel li').forEach((li,i)=>{li.className=i<S.etapa?'hecha':i===S.etapa?'actual':'';li.querySelector('b').innerHTML=i<S.etapa?ic('ok'):i+1});
+  const x=S.etapa/(ETAPAS-1); if(G)G.to('.riel i',{scaleX:x,duration:.5,ease:'power2.out'}); else $('.riel i').style.transform=`scaleX(${x})`;
+  $('#g-atras').hidden=S.etapa===0;
+  $('#g-sig').innerHTML=S.etapa===ETAPAS-1?ic('cola')+'<span>Poner en la cola</span>':'<span>Siguiente</span>'+ic('sig')}
+async function irA(n){n=Math.max(0,Math.min(ETAPAS-1,n)); if(n===S.etapa)return;
+  if(n>1&&!S.es.trim()){n=1;brindis('Primero describe la escena')}
+  if(n>=2&&S.es.trim()&&!(S.enTocado&&S.traducido===S.es.trim())){const b=$('#g-sig');b.disabled=true;await traducir();b.disabled=false}
+  if(n===S.etapa){$('#g-es').focus();return}
+  const de=$(`.etapa[data-i="${S.etapa}"]`), a=$(`.etapa[data-i="${n}"]`), dir=n>S.etapa?1:-1; S.etapa=n; pintarForm(); riel();
+  if(G){await G.to(de,{x:-40*dir,opacity:0,duration:.18,ease:'power2.in'});de.hidden=true;G.set(de,{clearProps:'all'});
+    a.hidden=false;G.fromTo(a,{x:40*dir,opacity:0},{x:0,opacity:1,duration:.32,ease:'power3.out'});
+    G.from(a.children,{y:12,opacity:0,duration:.3,stagger:.05,ease:'power2.out',clearProps:'all'})}
+  else{de.hidden=true;a.hidden=false}
+  const foco=a.querySelector('textarea'); if(foco)foco.focus({preventScroll:true})}
+$$('.riel button').forEach(b=>b.onclick=()=>irA(+b.dataset.ir));
+$('#g-atras').onclick=()=>irA(S.etapa-1);
+$('#guiado').addEventListener('submit',async e=>{e.preventDefault();
+  if(S.etapa<ETAPAS-1)return irA(S.etapa+1);
+  if(!S.en.trim()){brindis('Falta el texto en inglés');return irA(2)}
+  const b=$('#g-sig');b.disabled=true;const err=await encolar(S.tam,S.ori,S.dur,S.semilla);b.disabled=false;
+  if(err)brindis(err)});
+
+// ---------- cambio de modo
+const MODOS=['expres','guiado','escenas'];
+function modo(m,animar=true){if(!MODOS.includes(m))m='expres';S.modo=m;try{localStorage.setItem('jmvg-modo',m)}catch(e){}
+  $$('.modos button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.modo===m));
+  const p=$('.modos .pastilla'), x=MODOS.indexOf(m)*p.offsetWidth;
+  if(G&&animar)G.to(p,{x,duration:.4,ease:'power3.out'});else p.style.transform=`translateX(${x}px)`;
+  const ver=$('#'+m);MODOS.forEach(id=>{$('#'+id).hidden=id!==m});pintarForm();riel();if(m==='escenas')try{pintarEscenas()}catch(e){}
+  if(G&&animar)G.from(ver.children,{y:16,opacity:0,duration:.35,stagger:.06,ease:'power2.out',clearProps:'all'})}
+$$('.modos button').forEach(b=>b.onclick=()=>modo(b.dataset.modo));
+
+// ---------- panel derecho
+const titulo=r=>esc(r.prompt_es||r.prompt_en||r.nombre);
+const durTxt=p=>{const f=+p.cuadros, fps=+(p.fps||16);return f?`${Math.max(1,Math.round((f-1)/fps))} s`:null};
+function etqs(p,extra=[]){const h3=p.motor==='h3';
+  const l=[`${ic(h3?'gema':'rayo')}${h3?'H3':'Wan'}`,p.ancho&&`${p.ancho} × ${p.alto}`,durTxt(p),h3&&`${ic('sonido')}con sonido`,p.foto&&`${ic('foto')}desde una foto`,p.liviano&&'modo liviano',...extra].filter(Boolean);
+  return `<ul class="etqs">${l.map(x=>`<li>${x}</li>`).join('')}</ul>`}
+$('#lista').innerHTML='<div id="c-activa"></div><div id="c-espera"></div><div id="c-listos"></div>';
+
+// confeti pastel con los colores de la marca
+const COLORES=['--lavanda2','--oro','--verde','--azul','--rosa'];
+function confeti(x,y,n=14){if(!G)return;
+  const capa=document.createElement('div'), cs=getComputedStyle(document.documentElement);
+  capa.style.cssText='position:fixed;left:0;top:0;pointer-events:none;z-index:8';document.body.appendChild(capa);
+  for(let i=0;i<n;i++){const p=document.createElement('i'), s=5+Math.random()*6, a=Math.random()*Math.PI*2, d=40+Math.random()*80;
+    p.style.cssText=`position:absolute;left:${x}px;top:${y}px;width:${s}px;height:${s}px;border-radius:${Math.random()<.5?'50%':'2px'};background:${cs.getPropertyValue(COLORES[i%COLORES.length])}`;
+    capa.appendChild(p);
+    G.timeline().to(p,{x:Math.cos(a)*d,y:Math.sin(a)*d-24,rotation:Math.random()*360,duration:.65+Math.random()*.35,ease:'power3.out'})
+      .to(p,{y:'+=36',opacity:0,duration:.45,ease:'power1.in'})}
+  setTimeout(()=>capa.remove(),1800)}
+
+// ---- la tarjeta «Generando ahora» vive en el DOM mientras dura el trabajo: se actualiza, no se redibuja
+let act=null;
+const CHECK='<svg class="i chk" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength="1"/></svg>';
+function montarActiva(r,animar){
+  const de=(r.paso&&r.paso.de)||+(r.params.pasos||4), corto=i=>i===0||i===de+1?'corto':'';
+  const nombres=['Leer',...Array.from({length:de},(_,i)=>'Paso '+(i+1)),'Armar'];
+  $('#c-activa').innerHTML=`<section class="seccion"><h2>${ic('chispa')}Generando ahora</h2><div class="ahora">
+    <div class="cielo"><b class="brillo"></b></div>
+    <p class="titulo">${titulo(r)}</p>${etqs({...r.params,motor:r.motor,foto:r.foto})}
+    <div class="tira">${nombres.map((_,i)=>`<div class="cuadro ${corto(i)}"><span class="relleno"></span>${CHECK}<span class="giro">${ic('chispa')}</span></div>`).join('')}</div>
+    <div class="pie">${nombres.map((n,i)=>`<span class="${corto(i)}">${n}</span>`).join('')}</div>
+    <p class="frase" role="status"><span></span></p>
+    <div class="cifras"><div>Lleva<b data-k="lleva"></b></div><div data-c="paso" hidden>Cada paso<b data-k="paso"></b></div><div data-c="mem" hidden>Memoria en uso<b data-k="mem"></b></div></div>
+    ${r.de_cola?`<button class="rojo" onclick="detener()">${ic('alto')}Detener</button>`:''}</div></section>`;
+  const el=$('#c-activa .ahora'), cielo=el.querySelector('.cielo');
+  act={id:r.id,el,de,celdas:[...el.querySelectorAll('.cuadro')],estados:[],visto:[],frase:'',seg0:r.vivo.seg,t0:performance.now()};
+  for(let i=0;i<18;i++){const s=document.createElement('i');s.style.left=Math.random()*100+'%';s.style.top=Math.random()*100+'%';cielo.appendChild(s);
+    if(G)G.fromTo(s,{opacity:.1,scale:.5},{opacity:.85,scale:1.3,duration:1.2+Math.random()*2.2,repeat:-1,yoyo:true,delay:Math.random()*2.5,ease:'sine.inOut'})}
+  if(G){G.fromTo(el.querySelector('.brillo'),{xPercent:-120},{xPercent:320,duration:7,repeat:-1,ease:'sine.inOut',repeatDelay:1.5});
+    if(animar){G.from(el,{y:34,opacity:0,scale:.96,duration:.6,ease:'power3.out',clearProps:'transform,opacity'});
+      G.from(act.celdas,{scaleY:0,opacity:0,transformOrigin:'50% 100%',duration:.5,stagger:.07,ease:'back.out(1.8)',delay:.25,clearProps:'transform,opacity'});
+      G.from(el.querySelectorAll('.titulo,.etqs li,.pie span,.cifras > div'),{y:10,opacity:0,duration:.4,stagger:.03,delay:.3,clearProps:'transform,opacity'})}}}
+
+function celebrar(c){const b=c.getBoundingClientRect();
+  G.fromTo(c,{scale:.82},{scale:1,duration:.7,ease:'elastic.out(1,.45)',clearProps:'transform'});
+  G.fromTo(c.querySelector('.chk path'),{strokeDashoffset:1},{strokeDashoffset:0,duration:.45,delay:.1,ease:'power2.out',clearProps:'strokeDashoffset'});
+  confeti(b.left+b.width/2,b.top+b.height/2)}
+
+function actualizarActiva(r){const a=act, p=r.paso||{n:0,de:a.de}, t='texto' in r.fases, d='difusión' in r.fases;
+  a.seg0=r.vivo.seg;a.t0=performance.now();
+  const tam=Object.keys(TAM[r.motor]||{}).find(k=>TAM[r.motor][k].includes(+r.params.ancho))||'chico';
+  const dur=Math.max(1,Math.min(6,Math.round((+r.params.cuadros-1)/(+r.params.fps||16))))||2;
+  const total=segundos(r.motor,tam,dur,!!r.params.liviano), estPaso=p.seg_paso||Math.max(15,(total-40)/a.de);
+  const idx=!t?0:d?a.de+1:Math.min(p.n+1,a.de);
+  // cuánto lleva la etapa actual: H3 lo dice por bloques; en Wan se calcula con el reloj
+  let fr;
+  if(idx===0)fr=Math.min(.9,r.vivo.seg/18);
+  else if(idx===a.de+1)fr=r.mosaico?r.mosaico.n/r.mosaico.de:Math.min(.9,(r.vivo.seg-(r.fases['difusión']||0)-18)/40);
+  else fr=r.bloque?r.bloque.n/r.bloque.de:Math.min(.95,(r.vivo.seg-(r.fases.texto||15)-4-p.n*estPaso)/estPaso);
+  fr=Math.max(.03,fr||0);
+  a.celdas.forEach((c,i)=>{const est=i<idx?'hecho':i===idx?'actual':'', antes=a.estados[i];
+    if(est!==antes){c.classList.remove('hecho','actual');if(est)c.classList.add(est);
+      if(G&&est==='hecho'&&antes==='actual')celebrar(c);
+      a.estados[i]=est}
+    const meta=est==='hecho'?1:est==='actual'?fr:0, rel=c.querySelector('.relleno'), suave=est==='actual'&&a.visto[i];
+    if(G)G.to(rel,{scaleX:meta,duration:suave?2:.5,ease:suave?'none':'power2.out',overwrite:true});else rel.style.transform=`scaleX(${meta})`;
+    a.visto[i]=true});
+  let frase;
+  if(!t)frase='Leyendo tu texto y preparando el modelo.';
+  else if(d)frase=`Armando el video${r.mosaico?`, parte ${r.mosaico.n} de ${r.mosaico.de}`:''}. Ya casi está.`;
+  else{const resta=p.seg_paso?(a.de-p.n)*p.seg_paso:Math.max(60,total-r.vivo.seg);
+    frase=`Dibujando el paso ${Math.min(p.n+1,a.de)} de ${a.de}. ${falta(resta)}.`}
+  if(frase!==a.frase){const s=a.el.querySelector('.frase span'), habia=a.frase;a.frase=frase;
+    if(G&&habia)G.timeline().to(s,{y:-12,opacity:0,duration:.2,ease:'power2.in'}).add(()=>{s.textContent=frase}).fromTo(s,{y:14,opacity:0},{y:0,opacity:1,duration:.4,ease:'power3.out'});
+    else s.textContent=frase}
+  const poner=(k,v)=>{const caja=a.el.querySelector(`[data-c="${k}"]`), b=a.el.querySelector(`[data-k="${k}"]`);
+    if(caja.hidden){caja.hidden=false;if(G)G.from(caja,{y:10,opacity:0,duration:.4,clearProps:'all'})}
+    if(b.textContent!==v){b.textContent=v;if(G)G.fromTo(b,{scale:1.12},{scale:1,duration:.4,ease:'power2.out',clearProps:'transform'})}};
+  if(p.seg_paso)poner('paso',mmss(p.seg_paso));
+  if(r.motor!=='h3')poner('mem',gb(r.vivo.rss_gb))}
+// el reloj «Lleva» avanza solo cada segundo, sin esperar al servidor
+setInterval(()=>{if(act){const b=act.el.querySelector('[data-k="lleva"]');if(b)b.textContent=mmss(act.seg0+(performance.now()-act.t0)/1000)}},1000);
+
+// al terminar, la tarjeta viaja hasta su lugar en «Videos listos»
+function llegada(de,card){const a=card.getBoundingClientRect(), f=document.createElement('div');
+  f.style.cssText=`position:fixed;left:${de.left}px;top:${de.top}px;width:${de.width}px;height:${de.height}px;background:var(--mantequilla);border-radius:24px;z-index:7;pointer-events:none`;
+  document.body.appendChild(f);
+  G.timeline({onComplete:()=>f.remove()}).to(f,{left:a.left,top:a.top,width:a.width,height:a.height,borderRadius:20,duration:.75,ease:'power3.inOut'}).to(f,{opacity:0,duration:.35});
+  G.from(card,{scale:.85,opacity:0,duration:.65,delay:.6,ease:'back.out(1.8)',clearProps:'transform,opacity'});
+  setTimeout(()=>confeti(a.left+a.width/2,a.top+Math.min(a.height,320)/2,28),800)}
+
+function pendientes(l){return `<section class="seccion"><h2>${ic('reloj')}En espera<span class="cuenta">${l.length}</span></h2><ol class="espera">${l.map(j=>
+  `<li data-id="${j.id}"><div><p>${esc(j.prompt_es||j.prompt_en)}</p><small>${j.motor==='h3'?'H3':'Wan'}, ${j.ancho} × ${j.alto}, ${j.dur||2} s${j.estado==='esperando'?', empieza cuando termine la escena anterior':`, variante ${j.semilla}`}${j.foto?', desde una foto':''}</small></div>
+   <button class="rojo" onclick="quitar('${j.id}')">${ic('quitar')}Quitar</button></li>`).join('')}</ol></section>`}
+function listos(l){return `<section class="seccion"><h2>${ic('peli')}Videos listos<span class="cuenta">${l.filter(r=>r.video).length}</span></h2><div class="listos">${l.map((r,i)=>{
+  const ancho=+r.params.ancho>+r.params.alto, estado={error:'No se pudo generar',detenido:'Lo detuviste antes de terminar'}[r.fase], h3=r.motor==='h3';
+  const cuerpo=r.video?`<video data-src="${r.video}" poster="/portada/${esc(r.nombre)}.jpg" preload="none" loop muted playsinline ${h3?'controls':''}></video>`:`<div class="sin">${estado||'Sin video'}</div>`;
+  const extra=[r.total_seg&&mmss(r.total_seg),r.pico_gb&&gb(r.pico_gb)];
+  const exp=r.video?`<details class="exp"><summary>${ic('exp')}Exportar</summary><div class="menu">
+      <a href="/exportar/${esc(r.nombre)}?f=mp4">Video MP4<small>Tal como salió</small></a>
+      <a href="/exportar/${esc(r.nombre)}?f=grande">Grande${h3?'':' y fluido'}<small>El doble de tamaño${h3?'':', 32 cuadros por segundo'}. Tarda un momento.</small></a>
+      ${h3?`<a href="/exportar/${esc(r.nombre)}?f=mudo">Sin sonido<small>El mismo video, sin el audio</small></a>`:''}
+      <a href="/exportar/${esc(r.nombre)}?f=gif">GIF animado<small>Liviano, para chats y páginas</small></a></div></details>`:'';
+  return `<article class="video ${ancho?'ancho':''}" data-id="${r.id}">${cuerpo}<div class="texto"><p>${titulo(r)}</p>${etqs({...r.params,motor:r.motor,foto:r.foto},extra)}
+    <div class="acciones">${exp}${r.video?`<button class="alinea" onclick="aLinea(${i},this)">${ic('mas')}A la línea</button>`:''}${r.prompt_es?`<button onclick="reusar(${i})">${ic('otra')}Usar el texto</button>`:''}<button class="rojo" onclick="borrar('${r.id}')">${ic('quitar')}Borrar</button></div></div></article>`}).join('')}</div>${papelera()}</section>`}
+function papelera(){return pap&&pap.n?`<p class="papelera">${ic('quitar')}<span>En la papelera hay ${pap.n} ${pap.n===1?'video':'videos'}, ${String(pap.mb).replace('.',',')} MB.</span><button class="texto" onclick="vaciar()">Vaciar la papelera</button></p>`:''}
+async function borrar(id){const c=document.querySelector(`.video[data-id="${id}"]`);
+  const r=await (await fetch('/api/video/'+id,{method:'DELETE'})).json(); if(r.error){brindis(r.error);return}
+  if(G&&c)await G.to(c,{scale:.85,opacity:0,rotation:-3,duration:.3,ease:'power2.in'});
+  fListos='';await tic();
+  brindis('Video enviado a la papelera',{texto:'Deshacer',fn:async()=>{await fetch('/api/video/'+id+'/restaurar',{method:'POST'});fListos='';tic()}})}
+async function vaciar(){if(!confirm('¿Vacío la papelera? Esos videos se borran para siempre.'))return;
+  await fetch('/api/papelera',{method:'DELETE'});fListos='';await tic();brindis('Papelera vacía')}
+async function quitar(id){const li=document.querySelector(`.espera li[data-id="${id}"]`);
+  if(G&&li)await G.to(li,{x:40,opacity:0,duration:.25,ease:'power2.in'});
+  await fetch('/api/cola/'+id,{method:'DELETE'});brindis('Quitado de la cola');tic()}
+async function detener(){if(confirm('¿Detengo el video que se está generando? Lo que lleva hecho se pierde.')){await fetch('/api/detener',{method:'POST'});tic()}}
+function reusar(i){const r=fin[i];S.es=r.prompt_es||'';S.en=r.prompt_en||'';S.traducido=S.es.trim();S.enTocado=!!S.en;S.motor=r.motor||'wan';S.foto=r.foto?{foto:r.foto.split('/').pop(),url:r.foto}:null;$('#g-en').value=S.en;
+  pintarForm();$('#panel').scrollTo({top:0,behavior:'smooth'});scrollTo({top:0,behavior:'smooth'});brindis('Texto copiado');
+  if(G)G.fromTo('textarea.es',{boxShadow:'0 0 0 0px rgba(61,107,255,.5)'},{boxShadow:'0 0 0 10px rgba(61,107,255,0)',duration:.8,clearProps:'boxShadow'})}
+document.addEventListener('click',e=>{$$('details.exp[open]').forEach(d=>{if(!d.contains(e.target)||e.target.closest('a'))d.open=false})});
+
+let fin=[], pap=null, fListos='', fEspera='', vistos=new Set(), enEspera=new Set(), primera=true;
+const VACIO=`<section class="seccion"><h2>${ic('chispa')}Generando ahora</h2><div class="vacio">${ic('cola')}<span>No hay ningún video en marcha. Escribe una escena a la izquierda y créala.</span></div></section>`;
+async function tic(){let d;try{d=await (await fetch('/api/estado')).json()}catch(e){return}
+  fin=d.terminadas;pap=d.papelera;
+  const idAntes=act&&act.id, rectAntes=act&&act.el.getBoundingClientRect(), cambia=!d.activa||d.activa.id!==idAntes;
+  // videos listos: solo se redibuja si cambió algo (así los videos no se reinician)
+  const f1=JSON.stringify([fin.map(r=>[r.id,r.fase,r.video]),pap&&pap.n]);
+  if(f1!==fListos&&!$$('details.exp[open]').length){fListos=f1;
+    const viejos=new Map($$('#c-listos video[src]').map(v=>[v.dataset.src,v]));
+    $('#c-listos').innerHTML=fin.length?listos(fin):papelera();
+    $$('#c-listos video').forEach(v=>{const o=viejos.get(v.dataset.src);if(o){v.replaceWith(o);viejos.delete(v.dataset.src)}});
+    viejos.forEach(v=>{v.pause();v.removeAttribute('src');v.load()});observarVideos();
+    const nuevos=$$('.video').filter(v=>!vistos.has(v.dataset.id)&&v.dataset.id!==idAntes);fin.forEach(r=>vistos.add(r.id));
+    if(G&&!primera&&nuevos.length)G.from(nuevos,{y:30,opacity:0,scale:.94,duration:.55,stagger:.08,ease:'back.out(1.4)',clearProps:'transform,opacity'})}
+  // cola de espera
+  const f2=JSON.stringify(d.pendientes.map(j=>j.id));
+  if(f2!==fEspera){fEspera=f2;$('#c-espera').innerHTML=d.pendientes.length?pendientes(d.pendientes):'';
+    const nuevos=$$('.espera li').filter(li=>!enEspera.has(li.dataset.id));enEspera=new Set(d.pendientes.map(j=>j.id));
+    if(G&&!primera&&nuevos.length)G.from(nuevos,{x:-30,opacity:0,duration:.45,stagger:.07,ease:'back.out(1.6)',clearProps:'transform,opacity'})}
+  // generando ahora
+  if(d.activa){if(cambia)montarActiva(d.activa,!primera);actualizarActiva(d.activa)}
+  else if(act||!$('#c-activa').innerHTML){act=null;$('#c-activa').innerHTML=VACIO;if(G&&!primera)G.from('#c-activa .vacio',{opacity:0,y:16,duration:.4,clearProps:'all'})}
+  // el trabajo que acaba de terminar viaja a su tarjeta
+  if(G&&idAntes&&cambia){const card=document.querySelector(`.video[data-id="${idAntes}"]`);if(card)llegada(rectAntes,card)}
+  pintarLinea(d.linea);
+  try{estadoEscenas(d)}catch(e){}
+  primera=false}
+
+// ---------- línea de tiempo: escenas seguidas que se exportan como un solo clip
+const PPS=48;                       // píxeles por segundo en la pista
+const L={clips:[],trans:'corte',huella:'',i:-1,sonando:false,arrastra:null};
+const seg1=s=>(Math.round(s*10)/10).toFixed(1).replace('.',',')+' s';
+const reloj=s=>{s=Math.max(0,s);return `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`};
+const uid=()=>Math.random().toString(36).slice(2,10);
+const listosL=()=>L.clips.filter(c=>c.estado==='listo');
+function largoTotal(){const l=L.clips, s=l.reduce((a,c)=>a+(c.dur||0),0);return L.trans==='fundido'&&l.length>1?s-.35*(l.length-1):s}
+async function guardarL(clips,trans=L.trans){L.clips=clips;L.trans=trans;L.huella='';
+  const r=await (await fetch('/api/linea',{method:'PUT',body:JSON.stringify({clips:clips.map(c=>({uid:c.uid,id:c.id})),transicion:trans})})).json();
+  if(r.error)brindis(r.error);await tic()}
+
+function pintarLinea(d){if(!d)return;
+  const huella=JSON.stringify([d.clips.map(c=>[c.uid,c.estado,c.video]),d.transicion]);
+  L.trans=d.transicion;$$('.trans button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===L.trans));
+  if(huella===L.huella)return;
+  const antes=new Map($$('#d-clips .clip').map(e=>[e.dataset.uid,e.getBoundingClientRect()]));
+  L.huella=huella;L.clips=d.clips;
+  const n=L.clips.length, ls=listosL().length;
+  $('#d-total').textContent=n?`${n} ${n===1?'escena':'escenas'} · ${seg1(largoTotal())}`:'Sin escenas todavía';
+  $('#d-exportar').disabled=!ls;
+  // regla: una marca por segundo, con número cada 2
+  $('#d-clips').innerHTML=n?L.clips.map((c,i)=>{const w=Math.max(92,(c.dur||2)*PPS);
+    const etq=`<span class="etq">${i+1} · ${seg1(c.dur||0)}${c.motor==='h3'&&c.estado==='listo'?ic('sonido'):''}</span>`;
+    const quitarB=`<button type="button" onclick="quitarL('${c.uid}')" aria-label="Quitar la escena ${i+1}">${ic('x')}</button>`;
+    if(c.estado==='listo')return `<div class="clip" draggable="true" tabindex="0" data-uid="${c.uid}" data-i="${i}" style="width:${w}px;background-image:url('${c.tira}')" title="${esc(c.texto)}">
+      <div class="botones"><button type="button" onclick="abrirSigue('${c.uid}',this)">${ic('sig')}Sigue</button>${quitarB}</div>${etq}</div>`;
+    const txt={espera:[ 'reloj',c.sigue?'Espera a la anterior':'En la cola'],generando:['chispa','Generando…'],falta:['ojo',c.motivo||'No se pudo generar']}[c.estado];
+    return `<div class="clip ${c.estado}" draggable="true" data-uid="${c.uid}" data-i="${i}" style="width:${w}px" title="${esc(c.texto)}">
+      ${c.estado==='generando'?'<b class="brillo"></b>':''}<span class="estado">${ic(txt[0])}${txt[1]}</span>
+      <div class="botones">${quitarB}</div>${etq}</div>`}).join('')+'<div class="cabezal" id="d-cabezal" hidden></div>'
+    :`<div class="linea-vacia">${ic('linea')}<span>Arma un clip más largo: en «Videos listos» toca <b>A la línea</b> en cada escena, en el orden que quieras.</span></div>`;
+  regla();
+  $('#d-pantalla').classList.toggle('ancha',!!(L.clips[0]&&L.clips[0].ancho>L.clips[0].alto));
+  $$('#d-clips .clip.generando .brillo').forEach(b=>{if(G)G.fromTo(b,{xPercent:-140},{xPercent:300,duration:2.6,repeat:-1,ease:'sine.inOut'})});
+  // FLIP: las escenas que se movieron se deslizan a su nuevo lugar; las nuevas aparecen
+  if(G)$$('#d-clips .clip').forEach(e=>{const a=antes.get(e.dataset.uid);
+    if(a){const b=e.getBoundingClientRect(), dx=a.left-b.left;if(Math.abs(dx)>1)G.from(e,{x:dx,duration:.45,ease:'power3.out',clearProps:'transform'})}
+    else if(antes.size||!primera)G.from(e,{scale:.6,opacity:0,duration:.5,ease:'back.out(1.7)',clearProps:'transform,opacity'})});
+  if(L.i>=0){const c=L.clips[L.i];const v=$('#d-video');if(!c||c.estado!=='listo'||!v.src.endsWith(c.video)){parar()}else marcarSonando()}
+  else{$('#d-reloj').textContent=`0:00 / ${reloj(largoTotal())}`;portada()}}
+// la regla marca segundos de la línea completa, ubicados dentro de cada escena según su posición real
+function regla(){const els=$$('#d-clips .clip');let t0=0, h='';
+  els.forEach((e,i)=>{const d=L.clips[i].dur||2;
+    for(let s=Math.ceil(t0-1e-6);s<t0+d-1e-6;s++){const x=e.offsetLeft+(s-t0)/d*e.offsetWidth;
+      h+=`<i class="${s%2?'':'seg'}" style="left:${x}px"></i>`+(s%2===0?`<span style="left:${x}px">${s}</span>`:'')}
+    t0+=d});
+  $('#d-regla').innerHTML=h}
+// sin reproducir, la vista previa muestra el primer cuadro de la primera escena lista
+function portada(){const k=siguienteListo(-1);if(k<0)return;
+  const c=L.clips[k];if(!vid.src.endsWith(c.video)){vid.src=c.video;vid.addEventListener('loadedmetadata',()=>{vid.currentTime=.05},{once:true})}}
+
+// agregar desde «Videos listos»: la tarjeta vuela hasta el final de la línea
+async function aLinea(i,btn){const r=fin[i];if(!r||!r.video)return;
+  if(dockCerrada())abrirDock(true);
+  const de=btn.closest('.video').querySelector('video').getBoundingClientRect();
+  await guardarL([...L.clips,{uid:uid(),id:r.id}]);
+  const ult=$$('#d-clips .clip').pop();
+  if(G&&ult){const a=ult.getBoundingClientRect(), f=document.createElement('div');
+    f.style.cssText=`position:fixed;left:${de.left}px;top:${de.top}px;width:${de.width}px;height:${de.height}px;border-radius:18px;z-index:9;pointer-events:none;background:var(--lavanda2) center/cover url('/tira/${r.nombre}.jpg')`;
+    document.body.appendChild(f);
+    G.timeline({onComplete:()=>f.remove()}).to(f,{left:a.left,top:a.top,width:a.width,height:a.height,borderRadius:16,duration:.7,ease:'power3.inOut'}).to(f,{opacity:0,duration:.25});
+    $('#d-caja').scrollTo({left:$('#d-caja').scrollWidth,behavior:'smooth'})}
+  brindis(`Escena ${L.clips.length} en la línea`)}
+
+async function quitarL(u){const antes=L.clips.slice(), i=antes.findIndex(c=>c.uid===u), el=$(`#d-clips .clip[data-uid="${u}"]`);
+  if(G&&el)await G.to(el,{scale:.7,opacity:0,duration:.25,ease:'power2.in'});
+  if(L.i===i)parar();
+  await guardarL(antes.filter(c=>c.uid!==u));
+  brindis('Escena quitada de la línea',{texto:'Deshacer',fn:()=>guardarL(antes)})}
+
+$$('.trans button').forEach(b=>b.onclick=()=>{if(L.trans!==b.dataset.t)guardarL(L.clips,b.dataset.t)});
+
+// arrastrar para cambiar el orden
+const pistaClips=$('#d-clips');
+function indiceSoltar(x){const cs=$$('#d-clips .clip').filter(e=>e.dataset.uid!==L.arrastra);
+  let i=cs.findIndex(e=>{const b=e.getBoundingClientRect();return x<b.left+b.width/2});return i<0?cs.length:i}
+pistaClips.addEventListener('dragstart',e=>{const c=e.target.closest('.clip');if(!c)return;L.arrastra=c.dataset.uid;
+  e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',c.dataset.uid);setTimeout(()=>c.classList.add('fantasma'),0)});
+pistaClips.addEventListener('dragover',e=>{if(!L.arrastra)return;e.preventDefault();
+  const i=indiceSoltar(e.clientX), cs=$$('#d-clips .clip').filter(x=>x.dataset.uid!==L.arrastra), p=$('#d-pista').getBoundingClientRect();
+  const x=i<cs.length?cs[i].getBoundingClientRect().left:(cs.length?cs[cs.length-1].getBoundingClientRect().right+6:p.left);
+  let m=$('#d-pista .insertar');if(!m){m=document.createElement('i');m.className='insertar';$('#d-pista').appendChild(m)}m.style.left=(x-p.left)+'px'});
+function finArrastre(){$$('#d-clips .fantasma').forEach(c=>c.classList.remove('fantasma'));$$('#d-pista .insertar').forEach(m=>m.remove());L.arrastra=null}
+pistaClips.addEventListener('dragend',finArrastre);
+pistaClips.addEventListener('drop',e=>{e.preventDefault();const u=L.arrastra;if(!u)return finArrastre();
+  const i=indiceSoltar(e.clientX), resto=L.clips.filter(c=>c.uid!==u), mov=L.clips.find(c=>c.uid===u);finArrastre();
+  resto.splice(i,0,mov);if(resto.map(c=>c.uid).join()!==L.clips.map(c=>c.uid).join()){parar();guardarL(resto)}});
+
+// reproducir la línea: un solo <video> que salta de escena en escena; el cabezal recorre la pista
+const vid=$('#d-video');
+function marcarSonando(){$$('#d-clips .clip').forEach((e,i)=>e.classList.toggle('sonando',i===L.i&&L.sonando))}
+function iconoPlay(){$('#d-play').innerHTML=ic(L.sonando?'pausa':'play');$('#d-play').setAttribute('aria-label',L.sonando?'Pausar':'Reproducir la línea');
+  if(G)G.to('#d-play',{opacity:L.sonando?0:1,duration:.3,delay:L.sonando?.6:0});else $('#d-play').style.opacity=L.sonando?0:1}
+function cargar(i,t=0,tocar=true){const c=L.clips[i];if(!c)return parar();L.i=i;
+  if(!vid.src.endsWith(c.video))vid.src=c.video;
+  const ir=()=>{vid.currentTime=Math.min(t,(c.dur||1)-.05);if(tocar){vid.play().catch(()=>{});L.sonando=true}iconoPlay();marcarSonando()};
+  if(vid.readyState>=1&&vid.src.endsWith(c.video))ir();else vid.addEventListener('loadedmetadata',ir,{once:true})}
+function siguienteListo(i){for(let k=i+1;k<L.clips.length;k++)if(L.clips[k].estado==='listo')return k;return -1}
+function parar(){vid.pause();L.sonando=false;L.i=-1;$('#d-cabezal')&&($('#d-cabezal').hidden=true);iconoPlay();marcarSonando()}
+vid.addEventListener('ended',()=>{const k=siguienteListo(L.i);if(k>=0)cargar(k);else{L.sonando=false;iconoPlay();marcarSonando()}});
+$('#d-play').onclick=()=>{if(L.sonando){vid.pause();L.sonando=false;iconoPlay();marcarSonando();return}
+  if(L.i>=0&&!vid.ended){vid.play();L.sonando=true;iconoPlay();marcarSonando();return}
+  const k=siguienteListo(-1);if(k<0)return brindis('Agrega una escena lista para verla aquí');cargar(k)};
+$('#d-pantalla').addEventListener('click',e=>{if(e.target===vid)$('#d-play').click()});
+// clic en una escena: reproduce desde ese punto
+pistaClips.addEventListener('click',e=>{const c=e.target.closest('.clip');if(!c||e.target.closest('button'))return;
+  const i=+c.dataset.i;if(L.clips[i].estado!=='listo')return;const b=c.getBoundingClientRect();
+  cargar(i,(e.clientX-b.left)/b.width*(L.clips[i].dur||1))});
+(function bucle(){const cab=$('#d-cabezal');
+  if(cab&&L.i>=0){const el=$(`#d-clips .clip[data-i="${L.i}"]`), c=L.clips[L.i];
+    if(el&&c){cab.hidden=false;cab.style.left=(el.offsetLeft+Math.min(1,vid.currentTime/(c.dur||1))*el.offsetWidth)+'px';
+      const antes=L.clips.slice(0,L.i).reduce((a,x)=>a+(x.dur||0),0);
+      $('#d-reloj').textContent=`${reloj(antes+vid.currentTime)} / ${reloj(largoTotal())}`;
+      const caja=$('#d-caja'), x=parseFloat(cab.style.left);if(L.sonando&&(x<caja.scrollLeft||x>caja.scrollLeft+caja.clientWidth-40))caja.scrollLeft=x-60}}
+  requestAnimationFrame(bucle)})();
+
+// «Sigue»: la escena siguiente empieza en el último cuadro de esta (H3 con foto de referencia)
+function cerrarSigue(){const s=$('.sigue');if(!s)return;if(G)G.to(s,{y:10,opacity:0,duration:.18,onComplete:()=>s.remove()});else s.remove()}
+function abrirSigue(u,btn){cerrarSigue();const i=L.clips.findIndex(c=>c.uid===u), c=L.clips[i];if(!c)return;
+  const s=document.createElement('form');s.className='sigue';
+  s.innerHTML=`<div class="desde"><i style="background-image:url('${c.tira}')"></i><span><b>Escena ${i+2}: ¿qué pasa después?</b>Empieza en el último cuadro de la escena ${i+1}, así se nota que sigue.</span></div>
+    <textarea required placeholder="La perrita camina hacia la puerta y mira hacia atrás."></textarea>
+    <div class="pie2"><fieldset class="chips"><legend hidden>Duración</legend>${[2,3,4,6].map(n=>`<label class="chip"><input type="radio" name="sd" value="${n}" ${n===4?'checked':''}><span>${n} s</span></label>`).join('')}</fieldset>
+      <button type="button" class="cancelar">Cancelar</button><button type="submit" class="exportar" style="background:var(--tinta);color:var(--fondo);border-color:var(--tinta)">${ic('chispa')}Generar</button></div>
+    <p class="ayuda">Se genera con H3 y entra sola a la línea cuando esté lista.</p>`;
+  document.body.appendChild(s);
+  const b=btn.closest('.clip').getBoundingClientRect();
+  s.style.left=Math.max(12,Math.min(innerWidth-352,b.left))+'px';s.style.top=Math.max(12,b.top-s.offsetHeight-12)+'px';
+  if(G)G.from(s,{y:14,opacity:0,scale:.97,duration:.35,ease:'back.out(1.6)',clearProps:'transform,opacity'});
+  s.querySelector('textarea').focus();
+  s.querySelector('.cancelar').onclick=cerrarSigue;
+  s.onkeydown=e=>{if(e.key==='Escape')cerrarSigue()};
+  s.onsubmit=async e=>{e.preventDefault();const t=s.querySelector('textarea').value.trim();if(!t)return;
+    const go=s.querySelector('[type=submit]');go.disabled=true;go.innerHTML=ic('globo')+'Traduciendo…';
+    const r=await (await fetch('/api/linea/continuar',{method:'POST',body:JSON.stringify({uid:u,prompt_es:t,dur:+s.querySelector('input[name=sd]:checked').value})})).json();
+    if(r.error){go.disabled=false;go.innerHTML=ic('chispa')+'Generar';brindis(r.error);return}
+    cerrarSigue();L.huella='';await tic();brindis(`Escena ${i+2} en la cola. Empieza donde termina la ${i+1}`)}}
+document.addEventListener('mousedown',e=>{const s=$('.sigue');if(s&&!s.contains(e.target)&&!e.target.closest('.botones'))cerrarSigue()});
+
+// exportar: une las escenas listas en un MP4
+$('#d-exportar').onclick=async()=>{const b=$('#d-exportar');b.disabled=true;b.innerHTML=ic('chispa')+'Uniendo escenas…';
+  let r;try{r=await (await fetch('/api/linea/exportar',{method:'POST'})).json()}catch(e){r={error:'No pude hablar con el estudio.'}}
+  b.disabled=false;b.innerHTML=ic('exp')+'Exportar clip';
+  if(r.error)return brindis(r.error);
+  const a=$('#d-ultimo');a.hidden=false;a.href=r.url;a.innerHTML=`${ic('bajar')} Descargar el clip (${seg1(r.seg)})`;a.style.display='inline-flex';a.style.gap='6px';a.style.alignItems='center';
+  if(G)G.fromTo(a,{y:8,opacity:0},{y:0,opacity:1,duration:.4,ease:'back.out(1.8)'});
+  const bb=b.getBoundingClientRect();confeti(bb.left+bb.width/2,bb.top,22);
+  brindis(`Clip listo: ${r.escenas} escenas, ${seg1(r.seg)}`,{texto:'Descargar',fn:()=>{location.href=r.url}})};
+
+// plegar y desplegar (se recuerda)
+const dockCerrada=()=>$('#dock').classList.contains('cerrada');
+function abrirDock(abrir,animar=true){const d=$('#dock'), c=$('#d-cuerpo');d.classList.toggle('cerrada',!abrir);$('#d-abrir').setAttribute('aria-expanded',abrir);
+  try{localStorage.setItem('jmvg-linea',abrir?'abierta':'cerrada')}catch(e){}
+  if(G&&animar){if(abrir){c.hidden=false;G.fromTo(c,{height:0},{height:'auto',duration:.4,ease:'power3.out',clearProps:'height'})}
+    else G.to(c,{height:0,duration:.3,ease:'power2.in',onComplete:()=>{c.hidden=true;G.set(c,{clearProps:'height'})}})}
+  else c.hidden=!abrir}
+$('#d-abrir').onclick=()=>abrirDock(dockCerrada());
+try{if(localStorage.getItem('jmvg-linea')==='cerrada')abrirDock(false,false)}catch(e){}
+
+// ---------- arranque
+let m0='expres';try{m0=localStorage.getItem('jmvg-modo')||'expres'}catch(e){}
+// enlaces directos: #paso-a-paso abre el modo guiado y #paso-a-paso-4 lo abre en la etapa 4
+const ancla=location.hash.match(/^#paso-a-paso(?:-(\d))?$/);
+if(ancla){m0='guiado';if(ancla[1]){S.etapa=Math.min(ETAPAS,+ancla[1])-1;$$('.etapa').forEach(e=>e.hidden=+e.dataset.i!==S.etapa)}}
+pintarForm();modo(m0,false);tic().then(()=>{if(G)G.timeline({defaults:{ease:'power3.out'}})
+  .from('.barra',{y:-24,opacity:0,duration:.45})
+  .from('#panel > *',{x:-24,opacity:0,duration:.45,stagger:.08,clearProps:'all'},'-=.2')
+  .from('#lista .seccion',{y:24,opacity:0,duration:.5,stagger:.1,clearProps:'all'},'-=.35')});
+// red de seguridad: pase lo que pase con la entrada animada, a los 3 s todo queda visible
+if(G)setTimeout(()=>G.set('.barra, #panel > *, #lista .seccion',{clearProps:'opacity,transform'}),3000);
+setInterval(tic,2000);addEventListener('resize',()=>modo(S.modo,false));
+
+// ---------- capa artística: arpa (Karplus-Strong, sin archivos) y cielo con la Osa Mayor
+const ARPA=(()=>{let ctx=null, salida=null, on=true;
+  try{on=localStorage.getItem('jmvg-sonido')!=='no'}catch(e){}
+  const cache=new Map();
+  // escala pentatónica: cualquier combinación de notas suena bien
+  const PENTA=[0,2,4,7,9], nota=(i,base=60)=>{const o=Math.floor(i/5), g=((i%5)+5)%5;return 440*Math.pow(2,(base+o*12+PENTA[g]-69)/12)};
+  function abrir(){if(ctx)return ctx;const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;
+    ctx=new AC();salida=ctx.createGain();salida.gain.value=.5;
+    // reverb suave: respuesta al impulso hecha de ruido que se apaga
+    const rv=ctx.createConvolver(), n=ctx.sampleRate*2.2, ir=ctx.createBuffer(2,n,ctx.sampleRate);
+    for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let k=0;k<n;k++)d[k]=(Math.random()*2-1)*Math.pow(1-k/n,3.2)}
+    rv.buffer=ir;const seco=ctx.createGain(), mojado=ctx.createGain();seco.gain.value=.8;mojado.gain.value=.32;
+    const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=4200;
+    salida.connect(lp);lp.connect(seco);lp.connect(rv);rv.connect(mojado);seco.connect(ctx.destination);mojado.connect(ctx.destination);return ctx}
+  // cuerda pulsada: un trozo de ruido que se repite y se suaviza cada vuelta
+  function cuerda(f,dur=1.6,brillo=.5){const k=Math.round(f)+'|'+brillo;if(cache.has(k))return cache.get(k);
+    const sr=ctx.sampleRate, N=Math.max(2,Math.round(sr/f)), len=Math.round(sr*dur), b=ctx.createBuffer(1,len,sr), d=b.getChannelData(0);
+    const x=new Float32Array(N);for(let i=0;i<N;i++)x[i]=Math.random()*2-1;
+    for(let i=0;i<N-1;i++)x[i]=x[i]*brillo+x[i+1]*(1-brillo);
+    const decae=.996-Math.min(.012,f/90000);
+    for(let i=0;i<len;i++){const j=i%N, s=x[j];d[i]=s;x[j]=decae*.5*(s+x[(j+1)%N])}
+    cache.set(k,b);return b}
+  function tocar(f,{vol=.22,cuando=0,brillo=.5,pan=0}={}){if(!on||!abrir())return;if(ctx.state==='suspended')ctx.resume();
+    const s=ctx.createBufferSource(), g=ctx.createGain(), p=ctx.createStereoPanner?ctx.createStereoPanner():null;
+    s.buffer=cuerda(f,1.6,brillo);g.gain.value=vol;s.connect(g);
+    if(p){p.pan.value=pan;g.connect(p);p.connect(salida)}else g.connect(salida);
+    s.start(ctx.currentTime+cuando)}
+  let paso=7;
+  return {
+    get on(){return on}, set on(v){on=v;try{localStorage.setItem('jmvg-sonido',v?'si':'no')}catch(e){}},
+    abrir,
+    toque(){tocar(nota(5+Math.floor(Math.random()*5)),{vol:.14,brillo:.6,pan:Math.random()*.6-.3})},
+    elegir(i=0){tocar(nota(4+i),{vol:.2,pan:(i%3-1)*.25})},
+    escribir(){paso=Math.max(2,Math.min(12,paso+(Math.random()<.5?-1:1)*(1+Math.floor(Math.random()*2))));tocar(nota(paso),{vol:.07,brillo:.35})},
+    sube(n=3,base=5,cada=.075,vol=.2){for(let i=0;i<n;i++)tocar(nota(base+i),{vol,cuando:i*cada,pan:-.4+.8*i/Math.max(1,n-1)})},
+    baja(){tocar(nota(9),{vol:.16});tocar(nota(6),{vol:.15,cuando:.11})},
+    glisando(){for(let i=0;i<9;i++)tocar(nota(3+i),{vol:.16,cuando:i*.055,pan:-.5+i/8});
+      [0,2,4].forEach(i=>tocar(nota(10+i),{vol:.13,cuando:.62,brillo:.4}))},
+    paso(i){tocar(nota(6+i),{vol:.16,brillo:.45})},
+    suave(){tocar(nota(-3,48),{vol:.2,brillo:.25});tocar(nota(-5,48),{vol:.14,cuando:.09,brillo:.25})},
+    nota};
+})();
+
+// interruptor de sonido en la barra
+(function(){const b=$('#tono');const pinta=()=>{b.setAttribute('aria-pressed',ARPA.on);b.querySelector('span').textContent=ARPA.on?'Sonido':'Silencio'};pinta();
+  b.addEventListener('click',()=>{ARPA.on=!ARPA.on;pinta();if(ARPA.on)ARPA.sube(3,6,.06,.16)})})();
+
+// polvo de estrellas: puntos fijos que respiran despacio
+(function(){const polvo=$('.firmamento .polvo');for(let i=0;i<24;i++){const s=document.createElement('i');
+  s.style.left=(Math.random()*100)+'%';s.style.top=(Math.random()*100)+'%';const t=1+Math.random()*1.6;s.style.width=s.style.height=t+'px';polvo.appendChild(s);
+  s.style.animationDuration=(2.5+Math.random()*4).toFixed(1)+'s';s.style.animationDelay=(-Math.random()*6).toFixed(1)+'s'}
+  // la Osa Mayor se dibuja una vez al abrir
+  if(G){G.fromTo('.osa line',{strokeDashoffset:60,opacity:0},{strokeDashoffset:0,opacity:1,duration:1.4,stagger:.12,ease:'power2.out',delay:.4});
+    G.from('.osa .estrellas > g',{scale:0,transformOrigin:'50% 50%',duration:.6,stagger:.1,ease:'back.out(3)',delay:.5})}})();
+
+// la constelación se enciende estrella por estrella, cada una con su cuerda
+function constelacion(){const gs=$$('.osa .estrellas > g');ARPA.glisando();if(!G)return;
+  gs.forEach((g,i)=>{const h=g.querySelector('.halo'), c=g.querySelector('circle:last-child');
+    G.timeline({delay:i*.11}).fromTo(h,{opacity:.55,scale:.2,transformOrigin:'50% 50%'},{opacity:0,scale:1.6,duration:1.1,ease:'power2.out'})
+      .fromTo(c,{scale:1.9,transformOrigin:'50% 50%'},{scale:1,duration:.7,ease:'elastic.out(1,.4)'},0)})}
+
+// chispitas doradas donde tocas un botón o una opción
+function chispitas(x,y){if(!G)return;for(let i=0;i<6;i++){const p=document.createElement('i');p.className='chispita';p.style.left=x+'px';p.style.top=y+'px';document.body.appendChild(p);
+  const a=Math.random()*Math.PI*2, d=14+Math.random()*22;
+  G.to(p,{x:Math.cos(a)*d,y:Math.sin(a)*d,scale:0,duration:.55+Math.random()*.25,ease:'power2.out',onComplete:()=>p.remove()})}}
+document.addEventListener('pointerdown',e=>{ARPA.abrir();
+  const el=e.target.closest('button:not(:disabled),summary,.chip,.motor,.riel button,.clip,a.ultimo');if(!el)return;
+  if(el.matches('.chip,.motor')||el.closest('.tono'))return;   // esas suenan en su propio evento
+  chispitas(e.clientX,e.clientY);ARPA.toque()},{capture:true});
+// elegir una opción: una cuerda según su lugar en la fila
+document.addEventListener('change',e=>{const i=e.target;if(!i.matches('input[type=radio]'))return;
+  const hermanos=$$(`input[name="${i.name}"]`), k=hermanos.indexOf(i);ARPA.elegir(k*2);
+  const r=i.nextElementSibling&&i.nextElementSibling.getBoundingClientRect();if(r)chispitas(r.left+r.width/2,r.top+r.height/2);
+  if(G&&i.nextElementSibling)G.fromTo(i.nextElementSibling,{scale:.9},{scale:1,duration:.5,ease:'elastic.out(1,.45)',clearProps:'transform'})});
+// escribir: una nota bajita por palabra, como si la escena tuviera melodía
+let ultNota=0;document.addEventListener('input',e=>{if(!e.target.matches('textarea'))return;const v=e.target.value, c=v.slice(-1);
+  if(/[\s.,;!?]/.test(c)&&!/[\s.,;!?]/.test(v.slice(-2,-1))&&performance.now()-ultNota>110){ultNota=performance.now();ARPA.escribir()}});
+
+// cada momento con su sonido: se envuelven las funciones que ya existen
+{const f0=aLinea;aLinea=async(...a)=>{const r=await f0(...a);ARPA.sube(3,5);return r}}
+{const f0=quitarL;quitarL=async(...a)=>{ARPA.baja();return f0(...a)}}
+{const f0=encolar;encolar=async(...a)=>{const r=await f0(...a);if(r)ARPA.suave();else ARPA.sube(2,7,.09);return r}}
+{const f0=celebrar;let n=0;celebrar=c=>{ARPA.paso(n++%6);return f0(c)}}
+{const f0=llegada;llegada=(...a)=>{constelacion();return f0(...a)}}
+{const f0=borrar;borrar=async(...a)=>{ARPA.baja();return f0(...a)}}
+{const f0=brindis;brindis=(t,acc)=>{if(/^(No |Falta|Primero|Usa |El traductor|Esa |Ese |Escribe|Cuenta|Agrega|ffmpeg|La foto pesa)/.test(t||''))ARPA.suave();
+  else if(/^Clip listo/.test(t||''))constelacion();return f0(t,acc)}}
+
+// ---------- modo Escenas: una historia en partes. Cada escena puede empezar en el último cuadro de la anterior.
+const E={serie:null,items:[],seguir:true,motor:'h3',ori:'v',linea:'nueva',d:null};
+const kid=()=>Math.random().toString(36).slice(2,8);
+try{Object.assign(E,JSON.parse(localStorage.getItem('jmvg-escenas')||'{}'));E.d=null}catch(e){}
+if(!E.items.length)E.items=[{k:kid(),es:'',dur:2},{k:kid(),es:'',dur:2}];
+const guardarE=()=>{try{const {d,...x}=E;localStorage.setItem('jmvg-escenas',JSON.stringify(x))}catch(e){}};
+const motorE=()=>E.seguir||S.foto?'h3':E.motor;
+const DURS={h3:[2,3,4,6],wan:[1,2,3]};
+const estE=it=>segundos(motorE(),'chico',it.dur);
+// estado de cada escena enviada: lo dice el servidor
+function infoE(it){if(!it.id)return {e:'borrador'};const d=E.d;if(!d)return {e:'espera'};
+  if(d.activa&&d.activa.id===it.id)return {e:'generando',seg:d.activa.vivo.seg};
+  const r=d.terminadas.find(x=>x.id===it.id);if(r)return r.video?{e:'listo',r}:{e:'fallo',motivo:r.fase==='detenido'?'Se detuvo antes de terminar.':'No se pudo generar.'};
+  const j=d.escenas&&d.escenas[it.id];if(!j)return {e:'fallo',motivo:'Ya no está en la cola.'};
+  if(j.estado==='cancelado')return {e:'fallo',motivo:j.motivo||'La escena anterior no se terminó.'};
+  if(j.estado==='borrado')return {e:'fallo',motivo:'Está en la papelera.'};
+  return {e:j.estado==='esperando'?'esperando':'espera'}}
+function faltaE(it,i){const x=i||infoE(it);if(x.e==='listo'||x.e==='fallo')return 0;
+  const est=estE(it);return x.e==='generando'?Math.max(30,est-x.seg):est}
+
+function pintarEscenas(){const ol=$('#e-lista');if(!ol)return;
+  $('#e-sigue').checked=E.seguir;$('#e-fila-motor').hidden=E.seguir;
+  $$('input[name=e-motor]').forEach(i=>{i.checked=i.value===E.motor;i.disabled=!!S.foto&&i.value==='wan'});
+  $$('input[name=e-ori]').forEach(i=>i.checked=i.value===E.ori);
+  const enviadas=E.items.some(it=>it.id);
+  ol.innerHTML=E.items.map((it,n)=>{const x=infoE(it), edita=x.e==='borrador'||x.e==='espera'||x.e==='esperando', m=motorE();
+    const durs=DURS[it.id?(it.motor||m):m].map(s=>`<label class="chip"><input type="radio" name="ed-${it.k}" value="${s}" ${s===it.dur?'checked':''} ${it.id?'disabled':''}><span>${s} s</span></label>`).join('');
+    const num=x.e==='listo'?ic('ok'):x.e==='generando'?ic('chispa'):x.e==='fallo'?ic('ojo'):n+1;
+    return `<li class="esc ${x.e==='generando'?'generando':x.e==='listo'?'listo':x.e==='fallo'?'fallo':''}" data-k="${it.k}">
+      <span class="num">${num}</span>
+      <div class="cuerpo">
+        ${x.e==='listo'?`<span class="tira-mini" style="background-image:url('/tira/${esc(x.r.nombre)}.jpg')"></span>`:''}
+        <textarea data-k="${it.k}" aria-label="Escena ${n+1}" ${edita?'':'disabled'} placeholder="${n===0?'La perrita come de su plato y levanta la cabeza.':n===1?'Camina hacia la puerta y mira hacia atrás.':'¿Y después qué pasa?'}">${esc(it.es)}</textarea>
+        ${x.e==='generando'?'<span class="barrita"><i></i></span>':''}
+        <div class="abajo"><span class="estado" data-estado="${it.k}"></span><fieldset class="chips"><legend hidden>Duración</legend>${durs}</fieldset></div>
+      </div>
+      ${edita?`<button type="button" class="quitar" data-quitar="${it.k}" aria-label="Quitar la escena ${n+1}">${ic('x')}</button>`:''}</li>`}).join('');
+  ol.querySelectorAll('textarea').forEach(a=>{a.oninput=()=>{const it=E.items.find(i=>i.k===a.dataset.k);it.es=a.value;it.sucio=!!it.id;guardarE();resumenE()};
+    a.onblur=async()=>{const it=E.items.find(i=>i.k===a.dataset.k);if(!it.id||!it.sucio)return;it.sucio=false;
+      const r=await (await fetch(`/api/cola/${it.id}/texto`,{method:'POST',body:JSON.stringify({es:it.es})})).json();
+      brindis(r.error||`Escena ${E.items.indexOf(it)+1} actualizada`)}});
+  ol.querySelectorAll('input[type=radio]').forEach(i=>i.onchange=()=>{const it=E.items.find(x=>i.name==='ed-'+x.k);it.dur=+i.value;guardarE();resumenE()});
+  ol.querySelectorAll('[data-quitar]').forEach(b=>b.onclick=()=>quitarE(b.dataset.quitar));
+  $('#e-linea').hidden=enviadas||!(L.clips&&L.clips.length);
+  resumenE()}
+
+function resumenE(){const caja=$('#e-resumen');if(!caja)return;const m=motorE();
+  const xs=E.items.map(it=>infoE(it)), borr=E.items.filter((it,i)=>xs[i].e==='borrador'), env=E.items.filter(it=>it.id);
+  const seg=E.items.reduce((a,it)=>a+it.dur,0), listas=xs.filter(x=>x.e==='listo').length;
+  const resta=E.items.reduce((a,it,i)=>a+faltaE(it,xs[i]),0);
+  const porEsc=[...new Set(E.items.map(it=>it.dur))].map(d=>`${mins(segundos(m,'chico',d)).replace(/^(unos|cerca de) /,'')} cada una de ${d} s`).join(', ');
+  // estado de cada escena, en palabras
+  let acum=0;E.items.forEach((it,i)=>{const x=xs[i], el=document.querySelector(`[data-estado="${it.k}"]`);if(!el)return;
+    const f=faltaE(it,x);acum+=f;
+    const txt={borrador:`${ic('reloj')}Tardará ${mins(estE(it))}`,espera:`${ic('cola')}En la cola. Empieza en ${mins(acum-f||1).replace('cerca de 1 minuto','un momento')}`,
+      esperando:`${ic('cola')}Espera a la escena ${i}. Empieza en ${mins(acum-f)}`,generando:`${ic('chispa')}Generando. ${falta(f)}`,
+      listo:`${ic('ok')}Lista, ${x.r&&x.r.total_seg?mmss(x.r.total_seg):''}`,fallo:`${ic('ojo')}${x.motivo}`}[x.e];
+    el.innerHTML=txt;
+    const b=document.querySelector(`.esc[data-k="${it.k}"] .barrita i`);if(b&&x.e==='generando')b.style.width=Math.min(97,100*x.seg/estE(it))+'%'});
+  let html;
+  if(!env.length)html=`${ic('reloj')}<span><b>${E.items.length} ${E.items.length===1?'escena':'escenas'}, ${seg} s de video.</b> Tardará ${mins(E.items.reduce((a,it)=>a+estE(it),0))} en total.
+      <small>Se hacen una tras otra: ${porEsc}. ${E.seguir?'Cada una empieza donde termina la anterior.':'Cada una es independiente.'} Puedes seguir usando la computadora mientras tanto.</small></span>`;
+  else if(listas===env.length&&!borr.length)html=`${ic('ok')}<span><b>¡Listas las ${listas} escenas!</b> ${seg} s de video en la línea de tiempo.
+      <small>Dale ▶ abajo para verlas seguidas, o «Exportar clip» para tener un solo video. También puedes agregar más escenas.</small></span>`;
+  else{const va=xs.findIndex(x=>x.e==='generando');
+    html=`${ic('chispa')}<span><b>${va>=0?`Va la escena ${va+1} de ${E.items.length}.`:`${listas} de ${env.length} listas.`}</b> Faltan <span class="esc-reloj">${mins(resta)}</span>.
+      <small>${borr.length?(borr.length===1?'La escena nueva se hará':`Las ${borr.length} escenas nuevas se harán`)+' después de las que ya están en marcha.':'Mientras tanto puedes escribir las escenas que siguen: tocan «Agregar escena».'} Cada escena lista entra sola a la línea de tiempo.</small></span>`}
+  caja.innerHTML=html;
+  const b=$('#e-crear');b.hidden=!borr.length;b.querySelector('span').textContent=env.length?`Agregar ${borr.length} ${borr.length===1?'escena':'escenas'} más`:`Crear ${borr.length} ${borr.length===1?'escena':'escenas'}`;
+  $('#e-nueva').hidden=!env.length}
+
+function estadoEscenas(d){E.d=d;if(S.modo!=='escenas')return;
+  const huella=JSON.stringify(E.items.map(it=>[it.k,infoE(it).e]));
+  if(huella!==estadoEscenas.h){estadoEscenas.h=huella;const foco=document.activeElement&&document.activeElement.closest('#e-lista')?null:1;
+    if(foco)pintarEscenas();else resumenE()}else resumenE()}
+
+function quitarE(k){const i=E.items.findIndex(x=>x.k===k), it=E.items[i];if(!it)return;
+  if(it.id)fetch('/api/cola/'+it.id,{method:'DELETE'}).then(()=>tic());
+  const li=document.querySelector(`.esc[data-k="${k}"]`);
+  const fin=()=>{E.items.splice(i,1);if(!E.items.length)E.items.push({k:kid(),es:'',dur:2});guardarE();pintarEscenas()};
+  if(G&&li)G.to(li,{x:30,opacity:0,duration:.22,ease:'power2.in',onComplete:fin});else fin()}
+
+$('#e-mas').onclick=()=>{const ult=E.items[E.items.length-1];E.items.push({k:kid(),es:'',dur:ult?ult.dur:2});guardarE();pintarEscenas();
+  const li=$$('#e-lista .esc').pop();if(G&&li)G.from(li,{y:16,opacity:0,scale:.97,duration:.4,ease:'back.out(1.6)',clearProps:'all'});
+  li&&li.querySelector('textarea').focus();ARPA.sube(2,6,.07,.16)};
+$('#e-sigue').onchange=()=>{E.seguir=$('#e-sigue').checked;const m=motorE();E.items.forEach(it=>{if(!it.id&&!DURS[m].includes(it.dur))it.dur=2});guardarE();pintarEscenas()};
+$$('input[name=e-motor]').forEach(i=>i.addEventListener('change',()=>{E.motor=i.value;E.items.forEach(it=>{if(!it.id&&!DURS[motorE()].includes(it.dur))it.dur=2});guardarE();pintarEscenas()}));
+$$('input[name=e-ori]').forEach(i=>i.addEventListener('change',()=>{E.ori=i.value;guardarE()}));
+$$('input[name=e-linea]').forEach(i=>i.addEventListener('change',()=>{E.linea=i.value}));
+$('#e-nueva').onclick=()=>{E.serie=null;E.items=[{k:kid(),es:'',dur:2},{k:kid(),es:'',dur:2}];guardarE();pintarEscenas();brindis('Historia nueva. Las escenas anteriores siguen en «Videos listos»')};
+$('#escenas').addEventListener('submit',async e=>{e.preventDefault();
+  const borr=E.items.filter(it=>!it.id);if(!borr.length)return;
+  const vacia=borr.find(it=>!it.es.trim());if(vacia){brindis(`Falta escribir la escena ${E.items.indexOf(vacia)+1}`);document.querySelector(`textarea[data-k="${vacia.k}"]`).focus();return}
+  const m=motorE(), [w,h]=TAM[m].chico, [W,H]=E.ori==='h'?[h,w]:[w,h];
+  const env=E.items.filter(it=>it.id), ultimo=env[env.length-1];
+  const b=$('#e-crear');b.disabled=true;b.querySelector('span').textContent='Traduciendo y poniendo en la cola…';
+  let r;try{r=await (await fetch('/api/escenas',{method:'POST',body:JSON.stringify({motor:m,ancho:W,alto:H,continuidad:E.seguir,
+    liviano:S.liviano&&m==='wan',foto:!env.length&&S.foto?S.foto.foto:null,sigue_de:E.seguir&&ultimo?ultimo.id:null,serie:E.serie,linea:env.length?'agregar':E.linea,
+    escenas:borr.map(it=>({es:it.es.trim(),dur:it.dur}))})})).json()}catch(err){r={error:'No pude hablar con el estudio.'}}
+  b.disabled=false;
+  if(r.error){brindis(r.error);resumenE();return}
+  E.serie=r.serie;borr.forEach((it,i)=>{it.id=r.trabajos[i].id;it.motor=m});guardarE();
+  ARPA.sube(4,4,.08,.18);
+  brindis(`${borr.length} ${borr.length===1?'escena puesta':'escenas puestas'} en la cola`);
+  if(dockCerrada())abrirDock(true);
+  await tic();estadoEscenas.h='';pintarEscenas()});
+if(S.modo==='escenas')pintarEscenas();
+
+// ---------- videos de la lista: se cargan al verse, máximo 3 a la vez, y sueltan memoria al salir de la vista
+const VIVOS=new Set(), MAXV=3;
+const obsV=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target;
+  if(e.isIntersecting&&e.intersectionRatio>=.5){if(!v.getAttribute('src'))v.src=v.dataset.src;
+    VIVOS.delete(v);VIVOS.add(v);
+    while(VIVOS.size>MAXV){const x=VIVOS.values().next().value;x.pause();VIVOS.delete(x)}
+    v.play().catch(()=>{})}
+  else{v.pause();VIVOS.delete(v);
+    if(!e.isIntersecting&&v.getAttribute('src')&&v.muted){v.removeAttribute('src');v.load()}}}),
+  {root:matchMedia('(max-width:900px)').matches?null:$('#lista'),threshold:[0,.5]});
+function observarVideos(){$$('#c-listos video').forEach(v=>obsV.observe(v))}
+observarVideos();
+
+// ---------- modo liviano (PC de 4 GB): un solo estado para los tres modos
+$$('input.liviano').forEach(i=>i.addEventListener('change',()=>{S.liviano=i.checked;try{localStorage.setItem('jmvg-liviano',S.liviano?'si':'no')}catch(e){}
+  pintarForm();try{pintarEscenas()}catch(e){};brindis(S.liviano?'Modo liviano: la mitad de cuadros y menos memoria':'Modo normal')}));
+{const f0=pintarEscenas;pintarEscenas=(...a)=>{const r=f0(...a);const l=$('#e-liviano');if(l){l.hidden=motorE()!=='wan';l.querySelector('input').checked=S.liviano}return r}}
+pintarForm();
+</script></body></html>
