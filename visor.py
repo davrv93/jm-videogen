@@ -213,6 +213,32 @@ def lanzar(j: dict):
         "lora": f"{LORA} × 1.0"}}
 
 
+def _ram_libre_gb() -> float:
+    """Memoria que de verdad puede usar un proceso nuevo (MemAvailable en Linux, ullAvailPhys en Windows)."""
+    try:
+        if ES_WIN:
+            import ctypes
+
+            class M(ctypes.Structure):
+                _fields_ = [("l", ctypes.c_ulong), ("c", ctypes.c_ulong), ("t", ctypes.c_ulonglong), ("a", ctypes.c_ulonglong),
+                            ("tp", ctypes.c_ulonglong), ("ap", ctypes.c_ulonglong), ("tv", ctypes.c_ulonglong),
+                            ("av", ctypes.c_ulonglong), ("ae", ctypes.c_ulonglong)]
+            m = M(); m.l = ctypes.sizeof(M); ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
+            return m.a / 2**30
+        if Path("/proc/meminfo").exists():
+            return int(re.search(r"MemAvailable:\s+(\d+)", Path("/proc/meminfo").read_text()).group(1)) / 2**20
+        out = subprocess.run(["vm_stat"], capture_output=True, text=True, timeout=5).stdout   # Mac
+        pag = int(re.search(r"page size of (\d+)", out).group(1))
+        n = sum(int(re.search(rf"{k}:\s+(\d+)", out).group(1)) for k in ("Pages free", "Pages inactive", "Pages speculative"))
+        return n * pag / 2**30
+    except (OSError, ValueError, AttributeError, subprocess.TimeoutExpired):
+        return 0.0
+
+
+def _dgl_texto(s: str) -> str:
+    return " ".join(str(s).replace("\\", " ").replace('"', "'").split())
+
+
 def lanzar_h3_sd(j: dict, params: dict, log):
     """H3 con stable-diffusion.cpp: texto (o foto + texto) → AVI con sonido. 8 pasos turbo, shift 12/3 (los del motor)."""
     j["via"] = "sd"
@@ -222,10 +248,31 @@ def lanzar_h3_sd(j: dict, params: dict, log):
         w, h = _alinear32(w // 2), _alinear32(h // 2)
         params["escala"] = f"{j['ancho']}x{j['alto']}"
     params.update(via="sd", pasos=str(H3SD_PASOS), cuadros=str(j["cuadros"]), generado=f"{w}x{h}",
-                  equipo="tarjeta de video" if gpu else "procesador")
-    (SAL / f"{j['id']}.json").write_text(json.dumps(params))
+                  equipo="tarjeta de video" if gpu else "procesador", salida=nombre_video(j))
     medir = ["/usr/bin/time", "-l"] if sys.platform == "darwin" and Path("/usr/bin/time").exists() else []
     p = {k: str(H3SD / f) for k, f in H3SD_PIEZAS.items()}
+    env = {**os.environ, "SD_CPU_SEGMENTS": "1"}
+    plantilla = RAIZ / "motores" / "h3-texto.dgl"
+    if not gpu and not j.get("foto") and plantilla.exists():
+        # Sin tarjeta de video: guion DGL con todas las piezas leídas del disco y un techo de memoria según la RAM libre
+        # de verdad. El modo vid_gen deja el lector de texto (2,4 GB) cargado y en PCs de 8 GB se quedaba sin RAM.
+        techo = round(min(8.0, max(1.2, _ram_libre_gb() - 1.3)), 1)
+        params["max_ram"] = str(techo)
+        valores = {"dit": p["dit"], "llm": p["llm"], "conector": p["conector"], "vae": p["vae"], "audio": p["audio"],
+                   "salida": (SAL / f"{nombre_video(j)}.avi").as_posix(), "prompt": _dgl_texto(j["prompt_en"]),
+                   "semilla": str(int(j["semilla"])), "ancho": str(w), "alto": str(h), "cuadros": str(int(j["cuadros"])),
+                   "pasos": str(H3SD_PASOS)}
+        texto = plantilla.read_text(encoding="utf-8")
+        for k, v in valores.items():
+            texto = texto.replace("{{" + k + "}}", Path(v).as_posix() if k in ("dit", "llm", "conector", "vae", "audio") else v)
+        guion = SAL / f"{nombre_video(j)}.dgl"
+        guion.write_text(texto, encoding="utf-8")
+        (SAL / f"{j['id']}.json").write_text(json.dumps(params))
+        cmd = [*medir, str(SDCLI), "-M", "dgl", "--script", str(guion), "--max-ram", str(techo), "-v"]
+        proc = subprocess.Popen(cmd, cwd=RAIZ, stdout=log, stderr=subprocess.STDOUT, env=env, **_separado())
+        LANZADOS[nombre_video(j)] = {"proc": proc, "t0": time.time(), "params": params}
+        return
+    (SAL / f"{j['id']}.json").write_text(json.dumps(params))
     # Con poca RAM (o sin tarjeta de video) el DiT se lee del disco por bloques, como H3 UltraLite, en vez de cargarlo
     # entero (8,8 GB). En el procesador hace falta el parche motores/sdcpp-segmentos-cpu.patch (SD_CPU_SEGMENTS=1).
     disco = not gpu or _ram_total_gb() < 16
@@ -239,8 +286,7 @@ def lanzar_h3_sd(j: dict, params: dict, log):
     if j.get("foto"):
         cmd += ["-i", str(REF / j["foto"])]
     cmd += ["-v", "-p", j["prompt_en"], "-o", f"salidas/{nombre_video(j)}.avi"]
-    proc = subprocess.Popen(cmd, cwd=RAIZ, stdout=log, stderr=subprocess.STDOUT,
-                            env={**os.environ, "SD_CPU_SEGMENTS": "1"}, **_separado())
+    proc = subprocess.Popen(cmd, cwd=RAIZ, stdout=log, stderr=subprocess.STDOUT, env=env, **_separado())
     LANZADOS[nombre_video(j)] = {"proc": proc, "t0": time.time(), "params": params}
 
 
@@ -385,10 +431,11 @@ def procesos() -> dict[str, dict]:
         if "/usr/bin/time" in ln or "zsh -c" in ln:
             continue
         h3 = "h3_correr.py" in ln and " --salida " in ln
-        if not h3 and ("sd-cli" not in ln or " -o " not in ln):
+        dgl = "sd-cli" in ln and " --script " in ln   # H3 sin tarjeta de video: salidas/<nombre>.dgl
+        if not h3 and not dgl and ("sd-cli" not in ln or " -o " not in ln):
             continue
         pid, rss, etime, cmd = ln.split(None, 3)
-        m = re.search(r" --salida (\S+)" if h3 else r" -o (\S+)", cmd)
+        m = re.search(r" --salida (\S+)" if h3 else r" --script (\S+)\.dgl" if dgl else r" -o (\S+)", cmd)
         if not m:
             continue
         partes = [int(x) for x in re.split(r"[-:]", etime)]
@@ -457,6 +504,8 @@ def leer(log: Path, vivos: dict) -> dict:
     r = {"id": log.stem, "inicio": nacido(log), "fase": "cargando", "fases": {}}
     m = re.search(r"save result video to '([^']+)'", txt)
     video = Path(m.group(1)).stem if m else None
+    if not video and lado.get("salida") and (SAL / f"{lado['salida']}.avi").exists():
+        video = lado["salida"]   # modo DGL: el guion guarda el video sin esa línea en el log
     clave = next((k for k in vivos if k.startswith(log.stem + "_") or k == log.stem), None)
     vivo = vivos.get(clave)
     r["nombre"] = video or clave or log.stem

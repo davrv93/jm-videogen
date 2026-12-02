@@ -1,0 +1,71 @@
+# version: 0.0.0
+# JM VideoGen · H3 texto → video con sonido para PCs con poca RAM (sin tarjeta de video).
+# visor.py copia esta plantilla a salidas/<id>.dgl, cambia los {{...}} y la corre con:
+#   sd-cli -M dgl --script salidas/<id>.dgl --max-ram <GiB>        (con SD_CPU_SEGMENTS=1 y el parche de motores/)
+# Todas las piezas se leen del disco por bloques (params_backend = "disk") y --max-ram pone el techo de memoria:
+# probado el 02-12-2026 con techo de 2,5 GiB → pico de 2,8 GB (antes, el modo vid_gen dejaba el lector de texto
+# de 2,4 GB cargado y en una PC de 6,7 GB se quedaba sin RAM en el bloque 18 de 54).
+# Basado en docs/dgl/minimax_h3/minimax-h3-text-to-av.dgl de stable-diffusion.cpp.
+
+var {
+    model_path = "{{dit}}"
+    text_path = "{{llm}}"
+    connector_path = "{{conector}}"
+    vae_path = "{{vae}}"
+    audio_vae_path = "{{audio}}"
+    output_path = "{{salida}}"
+    prompt = "{{prompt}}"
+
+    seed = {{semilla}}
+    rng_type = "cpu"
+    width = {{ancho}}
+    height = {{alto}}
+    frames = {{cuadros}}
+    fps = 24
+
+    steps = {{pasos}}
+    method = "euler"
+    scheduler = "discrete"
+    audio_scale = 4
+}
+
+fn pack_av(video, audio, audio_scale) {
+    shape = tensor::shape(video)
+    count = tensor::numel(audio)
+    tail_channels = math::ceil_div(count, shape[0] * shape[1] * shape[2])
+    tail_shape = [shape[0], shape[1], shape[2], tail_channels, 1]
+    flat = tensor::reshape(tensor::mul(audio, audio_scale), [count])
+    padded = tensor::pad(flat, [0, math::product(tail_shape) - count])
+    return tensor::concat([video, tensor::reshape(padded, tail_shape)], axis = 3)
+}
+
+fn unpack_audio(packed, channels, audio_shape, audio_scale) {
+    tail = packed[:, :, :, channels:]
+    flat = tensor::reshape(tail, [tensor::numel(tail)])
+    return tensor::div(tensor::reshape(flat[:math::product(audio_shape)], audio_shape), audio_scale)
+}
+
+fn main() {
+    # cada pieza se carga cuando se usa y se suelta después (--run-once, por defecto)
+    text = load_text_encoder(text_path, family = "minimax_h3", connectors_path = connector_path, params_backend = "disk", backend = "cpu")
+    condition = encode_prompt(text, prompt, width = width, height = height)
+
+    vae = load_vae(vae_path, family = "minimax_h3", params_backend = "disk", backend = "cpu")
+    video_base = tensor::zeros(latent_shape(vae, width = width, height = height, frames = frames))
+    audio_vae = load_audio_vae(audio_vae_path, family = "minimax_h3", params_backend = "disk", backend = "cpu")
+    audio_shape = audio_latent_shape(audio_vae, frames = frames, fps = fps)
+    base = pack_av(video_base, tensor::zeros(audio_shape), audio_scale = audio_scale)
+
+    model = load_dit(model_path, family = "minimax_h3", params_backend = "disk", backend = "cpu")
+    predict = predictor(model, condition, audio_length = audio_shape[0])
+    sigmas = make_sigmas(predict, latent = base, steps = steps, scheduler = scheduler)
+    rng = make_rng(rng_type, seed = seed)
+    start = add_noise(predict, base, tensor::randn_like(base, rng = rng), sigma = sigmas[0])
+    latent = sample(start, sigmas, predict = predict, method = method, rng = rng)
+    video_latent = latent[:, :, :tensor::shape(video_base)[2], :tensor::shape(video_base)[3]]
+    output_frames = vae_decode(vae, dit_to_vae_latents(vae, video_latent))
+    sound_latent = unpack_audio(latent, channels = tensor::shape(video_base)[3], audio_shape = audio_shape, audio_scale = audio_scale)
+    audio = audio_vae_decode(audio_vae, sound_latent)
+    video::save(output_path, {frames = output_frames, fps_num = fps, fps_den = 1}, audio = audio, trim_audio = true)
+    return {video = {frames = output_frames, fps_num = fps, fps_den = 1}}
+}
