@@ -33,5 +33,34 @@ echo "4/4 traductor español → inglés (Apertium, sin IA ni internet)"
 if command -v docker >/dev/null && docker info >/dev/null 2>&1; then docker build -q -t apertium-es-en traductor >/dev/null && echo "  imagen apertium-es-en lista"
 else echo "  Docker no está abierto: el traductor queda pendiente (docker build -t apertium-es-en traductor)."; fi
 
+if [ "${1:-}" = "h3" ]; then
+  # H3 con sonido por stable-diffusion.cpp (la receta de H3 UltraLite; probada el 02-12-2026 con sd.cpp 0915ceb).
+  # Unos 14 GB; si se corta, se vuelve a correr y cada archivo sigue donde quedó.
+  echo "5/5 motor de calidad H3 con sonido (unos 14 GB)"
+  bajar_r() { [ -s "$2" ] && { echo "  ya está: $2"; return; }; echo "  bajando $2"
+              curl -fL --retry 5 --retry-delay 5 -C - -o "$2.parcial" "$1" && mv "$2.parcial" "$2"; }
+  HF=https://huggingface.co; D=modelos/h3; mkdir -p "$D"
+  bajar_r $HF/ChrisColeTech/minimax-h3-turbo-GGUF/resolve/main/split/diffusion_models/minimax_h3_fl2va_turbo_Q3_K_M.gguf "$D/minimax_h3_fl2va_turbo_Q3_K_M.gguf"
+  bajar_r $HF/unsloth/Qwen3-VL-4B-Instruct-GGUF/resolve/main/Qwen3-VL-4B-Instruct-Q3_K_M.gguf "$D/qwen3vl_4b-Q3_K_M.gguf"
+  bajar_r https://github.com/davrv93/h3-ultralite/releases/download/cuantizado-v1/clipproj.safetensors "$D/clipproj.safetensors"
+  bajar_r $HF/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_sol_vae_int8_convrot.safetensors "$D/minimax_h3_sol_vae_int8_convrot.safetensors"
+  bajar_r $HF/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_audio_vae_fp32.safetensors "$D/minimax_h3_audio_vae_fp32.safetensors"
+  # Con tarjeta de video, sd.cpp corta el modelo en partes y lo lee del disco; sin ella necesita ~10 GB de RAM libres.
+  if [ "$(uname)" = "Linux" ] && [ ! -x motor-gpu/sd-cli ]; then
+    if command -v glslc >/dev/null && { [ -e /usr/include/vulkan/vulkan.h ] || pkg-config --exists vulkan 2>/dev/null; }; then
+      echo "  compilando el motor con tarjeta de video (Vulkan)"
+      cmake -S sdcpp -B sdcpp/build-vulkan -DCMAKE_BUILD_TYPE=Release -DSD_VULKAN=ON -DSD_BUILD_SHARED_LIBS=OFF
+      cmake --build sdcpp/build-vulkan -j"$(python3 -c 'import os;print(max(1,(os.cpu_count() or 2)//2))')" --target sd-cli
+      mkdir -p motor-gpu && cp sdcpp/build-vulkan/bin/sd-cli motor-gpu/
+      if motor-gpu/sd-cli --list-devices 2>/dev/null | grep -qi vulkan; then echo "  tarjeta de video lista (Vulkan)"
+      else echo "  Vulkan no ve ninguna tarjeta: revisa el controlador. Mientras tanto, H3 usará el procesador."; fi
+    else
+      echo "  Sin Vulkan: H3 usará el procesador (lento, ~10 GB de RAM libres). Si tienes tarjeta de video:"
+      echo "    sudo apt install -y libvulkan-dev glslc   y vuelve a correr  ./instalar.sh h3"
+    fi
+  fi
+fi
+
 echo
 echo "Listo. Arranca el estudio con:  python3 visor.py   y abre http://127.0.0.1:8794"
+[ "${1:-}" = "h3" ] || echo "Para el motor de calidad H3 con sonido (unos 14 GB):  ./instalar.sh h3"

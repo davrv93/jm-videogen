@@ -56,8 +56,12 @@ Necesitas git, cmake, un compilador de C++, ffmpeg, Python 3 y Docker.
 git clone https://github.com/davrv93/jm-videogen.git
 cd jm-videogen
 ./instalar.sh          # compila stable-diffusion.cpp y descarga unos 4 GB de modelos
+./instalar.sh h3       # opcional: H3 con sonido (14 GB) y, en Linux con Vulkan, el motor con tarjeta de video
 python3 visor.py       # abre http://127.0.0.1:8794
 ```
+
+En Linux, para usar la tarjeta de video con H3 instala antes `libvulkan-dev` y `glslc` (Ubuntu/Debian) y el
+controlador de tu tarjeta; `./instalar.sh h3` compila el motor con Vulkan en `motor-gpu/`.
 
 ### Traductor sin Docker
 
