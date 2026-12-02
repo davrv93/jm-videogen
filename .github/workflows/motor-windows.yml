@@ -1,0 +1,89 @@
+# Motor de Windows de JM VideoGen: stable-diffusion.cpp 0915ceb con el parche de JMD Learning
+# (motores/sdcpp-segmentos-cpu.patch), para que H3 lea su modelo del disco por bloques y no pida 10 GB de RAM.
+# Misma receta que las versiones oficiales de sd.cpp para Windows (MSVC + Ninja, variantes de CPU como DLL).
+# Se lanza a mano (Actions → «Motor de Windows» → Run workflow) o al cambiar el parche.
+name: Motor de Windows
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - motores/sdcpp-segmentos-cpu.patch
+      - .github/workflows/motor-windows.yml
+
+permissions:
+  contents: write
+
+env:
+  SD_COMMIT: 0915ceb
+  ETIQUETA: motor-0915ceb-jm1
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - build: cpu
+            defines: "-DGGML_NATIVE=OFF -DSD_BUILD_SHARED_LIBS=ON -DSD_BUILD_SHARED_GGML_LIB=ON -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON"
+          - build: vulkan
+            defines: "-DSD_VULKAN=ON -DGGML_NATIVE=OFF -DSD_BUILD_SHARED_LIBS=ON -DSD_BUILD_SHARED_GGML_LIB=ON -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON"
+    env:
+      VULKAN_VERSION: 1.4.328.1
+    steps:
+      - name: JM VideoGen (para el parche)
+        uses: actions/checkout@v4
+
+      - name: stable-diffusion.cpp ${{ env.SD_COMMIT }} con el parche
+        shell: bash
+        run: |
+          git clone https://github.com/leejet/stable-diffusion.cpp sdcpp
+          git -C sdcpp checkout -q "$SD_COMMIT"
+          git -C sdcpp submodule update --init --recursive
+          git -C sdcpp apply "$GITHUB_WORKSPACE/motores/sdcpp-segmentos-cpu.patch"
+          git -C sdcpp diff --stat
+
+      - name: Vulkan SDK
+        if: ${{ matrix.build == 'vulkan' }}
+        run: |
+          curl.exe -o $env:RUNNER_TEMP/VulkanSDK-Installer.exe -L "https://sdk.lunarg.com/sdk/download/${env:VULKAN_VERSION}/windows/vulkansdk-windows-X64-${env:VULKAN_VERSION}.exe"
+          & "$env:RUNNER_TEMP\VulkanSDK-Installer.exe" --accept-licenses --default-answer --confirm-command install
+          Add-Content $env:GITHUB_ENV "VULKAN_SDK=C:\VulkanSDK\${env:VULKAN_VERSION}"
+          Add-Content $env:GITHUB_PATH "C:\VulkanSDK\${env:VULKAN_VERSION}\bin"
+
+      - name: Compilar
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vsPath) { throw "No están las herramientas de C++ de Visual Studio" }
+          & "$vsPath\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+          cd sdcpp
+          mkdir build
+          cd build
+          cmake .. -DCMAKE_CXX_FLAGS='/bigobj' -G Ninja -DCMAKE_C_COMPILER=cl.exe -DCMAKE_CXX_COMPILER=cl.exe `
+            -DCMAKE_BUILD_TYPE=Release -DSD_SERVER_BUILD_FRONTEND=OFF ${{ matrix.defines }}
+          cmake --build .
+
+      - name: Empaquetar
+        shell: pwsh
+        run: |
+          $bin = if (Test-Path "sdcpp\build\bin\Release\sd-cli.exe") { "sdcpp\build\bin\Release" } else { "sdcpp\build\bin" }
+          if (-not (Test-Path "$bin\sd-cli.exe")) { Get-ChildItem sdcpp\build\bin -Recurse; throw "No se encontró sd-cli.exe" }
+          & "$bin\sd-cli.exe" --list-devices
+          Copy-Item sdcpp\ggml\LICENSE "$bin\ggml.txt"
+          Copy-Item sdcpp\LICENSE "$bin\stable-diffusion.cpp.txt"
+          Copy-Item motores\sdcpp-segmentos-cpu.patch "$bin\"
+          # el instalador reconoce este motor (y reemplaza el oficial sin parche) por este archivo
+          Set-Content "$bin\jm-videogen.txt" "stable-diffusion.cpp $env:SD_COMMIT + motores/sdcpp-segmentos-cpu.patch ($env:ETIQUETA)"
+          7z a "sd-$env:SD_COMMIT-jm-bin-win-${{ matrix.build }}-x64.zip" "$bin\*.exe" "$bin\*.dll" "$bin\*.txt" "$bin\*.patch"
+
+      - name: Publicar en el release ${{ env.ETIQUETA }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$ETIQUETA" >/dev/null 2>&1 || gh release create "$ETIQUETA" --title "Motor 0915ceb con lectura por bloques" \
+            --notes "stable-diffusion.cpp $SD_COMMIT con motores/sdcpp-segmentos-cpu.patch: H3 lee su modelo del disco por bloques también en el procesador (unos 3 GB de RAM en vez de 10). Compilado por GitHub Actions (motor-windows.yml)."
+          gh release upload "$ETIQUETA" "sd-$SD_COMMIT-jm-bin-win-${{ matrix.build }}-x64.zip" --clobber
