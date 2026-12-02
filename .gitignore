@@ -21,3 +21,8 @@ herramientas/
 descargas/
 JM VideoGen.command
 JM VideoGen.bat
+# traductor sin Docker: lo que instala cada equipo
+traductor/venv/
+traductor/translate-es_en-*/
+traductor/*.argosmodel
+traductor/local.json

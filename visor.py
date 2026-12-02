@@ -51,7 +51,7 @@ def capacidades() -> dict:
                                                 timeout=8).returncode == 0
         except (OSError, subprocess.TimeoutExpired):
             capacidades.docker = False
-    return {"h3": py_h3.exists() and not ES_WIN, "wan": SDCLI.exists(), "traductor": capacidades.docker,
+    return {"h3": py_h3.exists() and not ES_WIN, "wan": SDCLI.exists(), "traductor": capacidades.docker or bool(traductor_local()),
             "sistema": "windows" if ES_WIN else sys.platform}
 MOD = RAIZ / "modelos"
 PUERTO = 8794
@@ -214,12 +214,35 @@ def desbloquear(c: dict) -> bool:
 _trad: dict[str, dict] = {}
 
 
+def traductor_local() -> list[str] | None:
+    """Traductor instalado sin Docker: traductor/local.json = {"comando": ["ruta/python", "traducir.py"]}.
+    El comando lee español por la entrada estándar y escribe el inglés por la salida estándar."""
+    f = RAIZ / "traductor" / "local.json"
+    try:
+        c = json.loads(f.read_text(encoding="utf-8")).get("comando")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return [str(x) for x in c] if isinstance(c, list) and c else None
+
+
 def traducir(es: str) -> dict:
     es = es.strip()
     if not es:
         return {"en": "", "sin_traducir": []}
     if es in _trad:
         return _trad[es]
+    local = traductor_local()
+    if local:   # traductor instalado sin Docker: recibe el español por la entrada y devuelve el inglés
+        try:
+            r = subprocess.run(local, input=es, capture_output=True, text=True, timeout=120, cwd=RAIZ / "traductor",
+                               encoding="utf-8")
+        except (subprocess.TimeoutExpired, OSError) as e:
+            return {"error": f"El traductor local no respondió ({type(e).__name__}). Revisa traductor/local.json."}
+        if r.returncode != 0 or not r.stdout.strip():
+            return {"error": "El traductor local falló: " + (r.stderr.strip()[-200:] or "no devolvió texto.")}
+        out = {"en": r.stdout.strip(), "sin_traducir": []}
+        _trad[es] = out
+        return out
     txt, puestas = es, set()
     for k, v in sorted(GLOSARIO.items(), key=lambda kv: -len(kv[0])):
         nuevo = re.sub(rf"(?<!\w){re.escape(k)}(?!\w)", v, txt, flags=re.I)

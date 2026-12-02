@@ -58,6 +58,19 @@ cd jm-videogen
 python3 visor.py       # abre http://127.0.0.1:8794
 ```
 
+### Traductor sin Docker
+
+Si no tienes Docker Desktop, puedes usar `traductor/traducir_local.py`. Usa el modelo OPUS-MT español → inglés
+(CC-BY 4.0) con CTranslate2: ocupa unos 300 MB, corre sin internet y traduce una frase en menos de un segundo.
+
+1. Dentro de `traductor/`, crea un entorno e instala lo que necesita: `python -m venv venv` y luego
+   `venv/bin/pip install ctranslate2 sacremoses subword-nmt` (en Windows, `venv\Scripts\pip`).
+2. Descarga `https://argos-net.com/v1/translate-es_en-1_9.argosmodel` (es un ZIP) y descomprímelo dentro de
+   `traductor/`. Debe quedar la carpeta `traductor/translate-es_en-1_9/`.
+3. Crea `traductor/local.json` con rutas completas:
+   `{"comando": ["/ruta/traductor/venv/bin/python", "/ruta/traductor/traducir_local.py"]}`.
+4. Reinicia JM VideoGen. Si existe `local.json`, el estudio usa este traductor en lugar de Docker.
+
 ## Motor de calidad (H3, opcional)
 
 El motor H3 corre con el Python de un proyecto aparte (`h3-reto-4gb`, MLX + GGUF de MiniMax H3), que no está en este
