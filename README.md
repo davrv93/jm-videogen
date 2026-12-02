@@ -96,9 +96,11 @@ Quedan en `modelos/h3/`. Qué esperar:
 
 - **Con tarjeta de video**, stable-diffusion.cpp corta el modelo en partes y lo va leyendo del disco: no necesita
   tenerlo entero en memoria.
-- **Solo con el procesador** necesita el modelo entero en memoria: unos 10 GB libres (en la práctica, 16 GB de RAM con
-  Chrome y Docker cerrados). El estudio genera a la mitad del tamaño y lo agranda al armar el MP4. En la prueba
-  (procesador de 12 núcleos) 1 s de video a 384×224 tardó 11 min y usó 11,5 GB.
+- **Solo con el procesador**, el motor compilado con `instalar.sh` (Linux y Mac) lleva el parche
+  `motores/sdcpp-segmentos-cpu.patch`: lee el modelo del disco por bloques y genera con **unos 3 GB de RAM** (prueba:
+  1 s a 192×352 con un tope de 2,5 GB, 75 s por paso en un procesador de 12 núcleos). Conviene un disco SSD/NVMe.
+  El `sd-cli.exe` oficial de Windows todavía no lo trae: ahí necesita unos 10 GB libres (16 GB de RAM con Chrome y
+  Docker cerrados). El estudio genera a la mitad del tamaño y lo agranda al armar el MP4.
 
 ### Mac
 

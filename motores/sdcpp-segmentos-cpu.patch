@@ -1,8 +1,8 @@
 diff --git a/src/core/execution_engine.cpp b/src/core/execution_engine.cpp
-index 4b25a7f..f11056a 100644
+index 4b25a7f..015335f 100644
 --- a/src/core/execution_engine.cpp
 +++ b/src/core/execution_engine.cpp
-@@ -545,7 +545,10 @@ namespace sd {
+@@ -545,11 +545,17 @@ namespace sd {
          const auto params       = collect_used_param_tensors(graph);
          const auto& cached_plan = resolve_graph_cut_plan(graph);
          auto manager            = manager_;
@@ -14,3 +14,11 @@ index 4b25a7f..f11056a 100644
                                    session_.segmented_compute_ &&
                                    cached_plan.valid && cached_plan.has_cuts && cached_plan.segments.size() > 1;
          // An empty workspace request is a lower bound on the full graph's memory demand.
+-        bool segmented = can_segment && !fits(memory_requests({{session_.backend_, 0}}, 0), params, DeviceMemoryCheck::Reclaimable);
++        // En el procesador el chequeo de memoria de dispositivo siempre «cabe»: con SD_CPU_SEGMENTS se corta siempre, y
++        // cada bloque pide su RAM al gestor (que suelta los bloques anteriores si no alcanza, respetando --max-ram).
++        const bool cpu_forced = can_segment && cpu_segments && sd_backend_is_cpu(session_.backend_);
++        bool segmented = cpu_forced || (can_segment && !fits(memory_requests({{session_.backend_, 0}}, 0), params, DeviceMemoryCheck::Reclaimable));
+         ComputeWorkspace::Measurement full_measurement;
+         if (!segmented) {
+             full_measurement = measure(graph);
