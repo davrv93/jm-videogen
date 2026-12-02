@@ -8,8 +8,9 @@ español (o subes una foto), el estudio la traduce sin IA, la pone en una cola y
 - **Dos motores de video**
   - **Rápido:** Wan 2.1 T2V 1.3B con [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp), solo
     con el procesador. LoRA CausVid de 4 pasos y decodificador TAEHV. Unos 2 GB de memoria, sin sonido.
-  - **Calidad (opcional):** MiniMax H3 en MLX (Mac con chip Apple), con sonido y con foto de inicio. Vive en un
-    proyecto aparte; ver «Motor de calidad» más abajo.
+  - **Calidad (opcional):** MiniMax H3, con sonido y con foto de inicio. En **Windows** lo instala el instalador
+    (stable-diffusion.cpp con la cuantización de JMD Learning); en Mac se usa H3 UltraLite (MLX). Ver «Motor de
+    calidad» más abajo.
 - **Tres modos:** Exprés (escribe y listo), Paso a paso (eliges motor, texto, inglés, formato y variante) y
   **Escenas**: escribes una historia en partes y cada escena empieza en el último cuadro de la anterior.
 - **Modo liviano · PC de 4 GB:** genera la mitad de los cuadros y rellena el resto por interpolación. En una Mac M4
@@ -73,9 +74,35 @@ Si no tienes Docker Desktop, puedes usar `traductor/traducir_local.py`. Usa el m
 
 ## Motor de calidad (H3, opcional)
 
-El motor H3 corre con el Python de un proyecto aparte (`h3-reto-4gb`, MLX + GGUF de MiniMax H3), que no está en este
-repositorio. Si lo tienes, indica dónde está con la variable `JMVG_H3` (por defecto `~/Downloads/h3-reto-4gb`). Sin
-él, el estudio funciona con el motor rápido, el modo liviano y Foto viva.
+### Windows
+
+El instalador lo ofrece como «Motor de calidad H3 con sonido» (unos 14 GB) junto con el «Motor con tarjeta de video»
+(stable-diffusion.cpp `win-vulkan-x64`, sirve para NVIDIA, AMD e Intel). Usa la receta de H3 UltraLite en formatos
+que lee stable-diffusion.cpp:
+
+| Pieza | Archivo | Tamaño |
+|---|---|---|
+| Modelo de difusión (turbo, 8 pasos) | `minimax_h3_fl2va_turbo_Q3_K_M.gguf` (ChrisColeTech) | 8,7 GB |
+| Lector de texto | Qwen3-VL-4B-Instruct `Q3_K_M` (unsloth), en lugar del lector de 32B | 2,1 GB |
+| Proyección del lector | `clipproj.safetensors` (ClipProj v3 MLP, del release `cuantizado-v1` de h3-ultralite) | 0,5 GB |
+| Decodificador de video | Sol-H3-VAE int8 (Comfy-Org) | 2,0 GB |
+| Decodificador de audio | `minimax_h3_audio_vae_fp32` (Comfy-Org) | 0,6 GB |
+
+Quedan en `modelos/h3/`. Qué esperar:
+
+- **Con tarjeta de video**, stable-diffusion.cpp corta el modelo en partes y lo va leyendo del disco: no necesita
+  tenerlo entero en memoria.
+- **Solo con el procesador** necesita el modelo entero en memoria: unos 10 GB libres (en la práctica, 16 GB de RAM con
+  Chrome y Docker cerrados). El estudio genera a la mitad del tamaño y lo agranda al armar el MP4. En la prueba
+  (procesador de 12 núcleos) 1 s de video a 384×224 tardó 11 min y usó 11,5 GB.
+
+### Mac
+
+Usa [H3 UltraLite](https://github.com/davrv93/h3-ultralite) (MLX, aprovecha la GPU de la Mac). Indica dónde está su
+proyecto con la variable `JMVG_H3` (por defecto `~/Downloads/h3-reto-4gb`). Con `JMVG_H3_SD=1` y las piezas de arriba
+en `modelos/h3/`, el estudio usa el camino de Windows también en la Mac.
+
+Sin H3, el estudio funciona con el motor rápido, el modo liviano y Foto viva.
 
 ## Archivos
 
@@ -95,4 +122,4 @@ repositorio. Si lo tienes, indica dónde está con la variable `JMVG_H3` (por de
 ## Licencias de lo que se descarga
 
 Wan 2.1 y Depth Anything V2 Small: Apache-2.0. umT5 (GGUF de city96), TAEHV (madebyollin) y la LoRA CausVid: según
-sus repositorios. GSAP: licencia estándar de GreenSock. Revisa cada una antes de usarlas comercialmente.
+sus repositorios. Los pesos de MiniMax H3: MiniMax H3 Community License. Qwen3-VL-4B: Apache-2.0. GSAP: licencia estándar de GreenSock. Revisa cada una antes de usarlas comercialmente.

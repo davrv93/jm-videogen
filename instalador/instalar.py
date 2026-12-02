@@ -59,6 +59,24 @@ def componentes() -> list[dict]:
             c.append({"id": "ffmpeg", "nombre": "ffmpeg (arma los videos)", "mb": 57,
                       "archivos": [(f"{m}/ffmpeg.zip", "descargas/ffmpeg-mac.zip", "zip:herramientas/ffmpeg"),
                                    (f"{m}/ffprobe.zip", "descargas/ffprobe-mac.zip", "zip:herramientas/ffmpeg")]})
+    if ES_WIN:
+        c.append({"id": "motorgpu", "nombre": "Motor con tarjeta de video (Vulkan: NVIDIA, AMD o Intel), para H3", "mb": 31,
+                  "archivos": [(f"https://github.com/leejet/stable-diffusion.cpp/releases/download/{SD_TAG}/sd-master-0915ceb-bin-win-vulkan-x64.zip",
+                                "descargas/sd-win-vulkan.zip", "zip:motor-gpu")]})
+        # H3 UltraLite en formatos de stable-diffusion.cpp. La receta (DiT turbo Q3_K_M + Qwen3-VL-4B + ClipProj en vez del
+        # lector de 32B) es la de JM Learning; el ClipProj sale de su release. Probado el 02-12-2026 (sd.cpp 0915ceb).
+        h3 = "modelos/h3"
+        c.append({"id": "h3", "nombre": "Motor de calidad H3 con sonido (cuantización de JMD Learning)", "mb": 13892,
+                  "archivos": [(f"{hf}/ChrisColeTech/minimax-h3-turbo-GGUF/resolve/main/split/diffusion_models/minimax_h3_fl2va_turbo_Q3_K_M.gguf",
+                                f"{h3}/minimax_h3_fl2va_turbo_Q3_K_M.gguf", ""),
+                               (f"{hf}/unsloth/Qwen3-VL-4B-Instruct-GGUF/resolve/main/Qwen3-VL-4B-Instruct-Q3_K_M.gguf",
+                                f"{h3}/qwen3vl_4b-Q3_K_M.gguf", ""),
+                               ("https://github.com/davrv93/h3-ultralite/releases/download/cuantizado-v1/clipproj.safetensors",
+                                f"{h3}/clipproj.safetensors", ""),
+                               (f"{hf}/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_sol_vae_int8_convrot.safetensors",
+                                f"{h3}/minimax_h3_sol_vae_int8_convrot.safetensors", ""),
+                               (f"{hf}/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_audio_vae_fp32.safetensors",
+                                f"{h3}/minimax_h3_audio_vae_fp32.safetensors", "")]})
     c += [
         {"id": "wan", "nombre": "Modelos del motor rápido (Wan 2.1 1.3B, lector de texto, decodificador y LoRA)", "mb": 3985,
          "archivos": [(f"{hf}/off-grid-ai/Wan2.1-T2V-1.3B-GGUF/resolve/main/Wan2.1-T2V-1.3B-calibrated-Q4_K_S.gguf", "modelos/Wan2.1-T2V-1.3B-calibrated-Q4_K_S.gguf", ""),
@@ -162,6 +180,30 @@ def escanear() -> dict:
         m = seg / vel / 60
         return "menos de 1 minuto" if m < 1 else f"unos {round(m)} minutos" if m < 90 else f"más de {round(m / 60)} horas"
     soportado = ES_WIN or apple
+    # H3 en Windows: con tarjeta de video dedicada va bien; solo con el procesador necesita ~10 GB libres y es lento
+    # (prueba del 02-12-2026: 11 min por 1 s pequeño en un procesador de 12 núcleos).
+    gpu = equipo["gpu"].lower()
+    dedicada = ES_WIN and bool(re.search(r"nvidia|geforce|rtx|gtx|quadro|radeon|\bamd\b|intel.*arc", gpu))
+    integrada = ES_WIN and not dedicada and bool(re.search(r"intel|iris|uhd|vega|amd", gpu))
+    h3_listo = all((RAIZ / dst).exists() for _, dst, _m in next((k["archivos"] for k in componentes() if k["id"] == "h3"), []))
+    h3_disco = h3_listo or libre >= 16
+    if ES_WIN:
+        if not h3_disco:
+            h3_modo = ("no", "", "Necesita unos 16 GB libres en el disco para las piezas de H3 (14 GB).")
+        elif dedicada and ram >= 8:
+            h3_modo = ("ok", "depende de tu tarjeta de video",
+                       "Tu tarjeta de video va leyendo el modelo del disco por partes. Cierra los juegos y programas pesados.")
+        elif ram >= 16:
+            h3_modo = ("limitado", "lento: unos 15 a 40 minutos por clip pequeño",
+                       ("Con tu gráfica integrada se intenta primero; si no alcanza, va con el procesador. " if integrada else
+                        "Sin tarjeta de video va con el procesador. ")
+                       + "Necesita unos 10 GB de memoria libre: cierra Chrome y Docker antes de generar.")
+        else:
+            h3_modo = ("no", "", "Necesita una tarjeta de video (NVIDIA, AMD o Intel Arc) o 16 GB de memoria.")
+    else:
+        h3_modo = (("aparte", "unos 6 a 10 minutos por clip",
+                    "Tu Mac puede: instala H3 UltraLite (github.com/davrv93/h3-ultralite), que usa la GPU de la Mac.")
+                   if apple and ram >= 16 else ("no", "", "Necesita una Mac con chip Apple y 16 GB de memoria."))
     modos = [
         {"id": "fotoviva", "nombre": "Foto viva", "que": "Anima tu foto con movimiento de cámara y efectos, en el navegador.",
          "estado": "ok", "tiempo": "unos segundos", "porque": "Funciona en cualquier PC con un navegador actual."},
@@ -177,9 +219,7 @@ def escanear() -> dict:
          "porque": ("Necesita 6 GB libres en disco para los modelos." if not disco_ok else
                     "Usa unos 2,3 GB de memoria." if ram >= 8 else "Con menos de 8 GB conviene el modo liviano.")},
         {"id": "h3", "nombre": "Motor de calidad (H3)", "que": "Video con sonido y desde una foto.",
-         "estado": "aparte" if apple and ram >= 16 else "no", "tiempo": "unos 6 a 10 minutos por clip",
-         "porque": ("Tu Mac puede, pero H3 se instala aparte (proyecto h3-reto-4gb, no incluido)." if apple and ram >= 16 else
-                    "Necesita una Mac con chip Apple y 16 GB de memoria.")},
+         "estado": h3_modo[0], "tiempo": h3_modo[1], "porque": h3_modo[2]},
         {"id": "traductor", "nombre": "Traductor sin IA", "que": "Escribes en español; se traduce al inglés por reglas.",
          "estado": {"listo": "ok", "cerrado": "limitado", "no": "no"}[docker],
          "tiempo": "", "porque": {"listo": "Docker está listo.", "cerrado": "Docker está instalado pero cerrado: ábrelo antes de instalar.",
@@ -187,12 +227,12 @@ def escanear() -> dict:
     ]
     comp = componentes()
     marcar = {"motor": soportado, "ffmpeg": True, "wan": soportado and ram >= 4 and disco_ok, "fotoviva": True,
-              "traductor": docker == "listo"}
+              "traductor": docker == "listo", "motorgpu": dedicada or integrada, "h3": h3_modo[0] == "ok"}
     for k in comp:
         k["marcado"] = marcar.get(k["id"], True)
         k["listo"] = all((RAIZ / dst).exists() and (RAIZ / dst).stat().st_size > 0 for _, dst, modo in k["archivos"] if not modo)
-        if k["id"] == "motor":
-            k["listo"] = (RAIZ / "motor" / ("sd-cli.exe" if ES_WIN else "sd-cli")).exists()
+        if k["id"] in ("motor", "motorgpu"):
+            k["listo"] = (RAIZ / ("motor" if k["id"] == "motor" else "motor-gpu") / ("sd-cli.exe" if ES_WIN else "sd-cli")).exists()
         if k["id"] == "ffmpeg":
             k["listo"] = (RAIZ / "herramientas" / "ffmpeg" / ("ffmpeg.exe" if ES_WIN else "ffmpeg")).exists()
         if k.get("docker"):

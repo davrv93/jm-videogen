@@ -51,8 +51,47 @@ def capacidades() -> dict:
                                                 timeout=8).returncode == 0
         except (OSError, subprocess.TimeoutExpired):
             capacidades.docker = False
-    return {"h3": py_h3.exists() and not ES_WIN, "wan": SDCLI.exists(), "traductor": capacidades.docker or bool(traductor_local()),
-            "sistema": "windows" if ES_WIN else sys.platform}
+    return {"h3": (py_h3.exists() and not ES_WIN) or h3sd_listo(), "wan": SDCLI.exists(),
+            "traductor": capacidades.docker or bool(traductor_local()), "sistema": "windows" if ES_WIN else sys.platform}
+
+
+# H3 con stable-diffusion.cpp (el camino de Windows): las mismas piezas de H3 UltraLite en formatos que lee sd.cpp.
+# Con tarjeta de video (motor-gpu/, Vulkan) sd.cpp corta el DiT en partes y lo lee del disco; solo con el procesador
+# necesita el DiT entero en memoria (~10 GB libres). Probado el 02-12-2026 en la versión 0915ceb.
+H3SD = Path(__file__).resolve().parent / "modelos" / "h3"
+H3SD_PIEZAS = {"dit": "minimax_h3_fl2va_turbo_Q3_K_M.gguf", "llm": "qwen3vl_4b-Q3_K_M.gguf", "conector": "clipproj.safetensors",
+               "vae": "minimax_h3_sol_vae_int8_convrot.safetensors", "audio": "minimax_h3_audio_vae_fp32.safetensors"}
+SDCLI_GPU = Path(__file__).resolve().parent / "motor-gpu" / ("sd-cli.exe" if ES_WIN else "sd-cli")
+H3SD_PASOS = 8
+
+
+def h3sd_listo() -> bool:
+    return SDCLI.exists() and all((H3SD / f).exists() for f in H3SD_PIEZAS.values())
+
+
+def h3_por_sd() -> bool:
+    """En Windows H3 va siempre por sd.cpp; en Mac solo si no está H3 UltraLite (MLX) o si se pide con JMVG_H3_SD=1."""
+    py_h3 = H3_RETO / ".venv" / ("Scripts/python.exe" if ES_WIN else "bin/python")
+    return h3sd_listo() and (ES_WIN or not py_h3.exists() or os.environ.get("JMVG_H3_SD") == "1")
+
+
+def h3sd_gpu() -> bool:
+    """¿Hay un motor con tarjeta de video que vea un dispositivo Vulkan? Se pregunta una vez."""
+    if not hasattr(h3sd_gpu, "r"):
+        h3sd_gpu.r = False
+        if SDCLI_GPU.exists():
+            try:
+                out = subprocess.run([str(SDCLI_GPU), "--list-devices"], capture_output=True, text=True, timeout=60).stdout
+                h3sd_gpu.r = any("vulkan" in ln.lower() and "llvmpipe" not in ln.lower() for ln in out.splitlines())
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+    return h3sd_gpu.r
+
+
+def _alinear32(x: int) -> int:
+    return max(32, -(-x // 32) * 32)
+
+
 MOD = RAIZ / "modelos"
 PUERTO = 8794
 PASOS = 4
@@ -105,11 +144,13 @@ def guardar_cola(c: dict):
 
 def nombre_video(j: dict) -> str:
     etq = "h3" if j.get("motor") == "h3" else "lora"
-    return f"{j['id']}_{etq}_{j['ancho']}x{j['alto']}_{j['cuadros']}f_{PASOS}p"
+    pasos = H3SD_PASOS if j.get("via") == "sd" else PASOS
+    return f"{j['id']}_{etq}_{j['ancho']}x{j['alto']}_{j['cuadros']}f_{pasos}p"
 
 
 def archivo_video(j: dict) -> Path:
-    return SAL / f"{nombre_video(j)}.{'mp4' if j.get('motor') == 'h3' else 'avi'}"
+    mp4_directo = j.get("motor") == "h3" and j.get("via") != "sd"   # H3 UltraLite entrega MP4; sd.cpp, AVI
+    return SAL / f"{nombre_video(j)}.{'mp4' if mp4_directo else 'avi'}"
 
 
 def lanzar(j: dict):
@@ -117,6 +158,9 @@ def lanzar(j: dict):
     params = {"ancho": str(j["ancho"]), "alto": str(j["alto"]), "cuadros": str(j["cuadros"]), "pasos": str(PASOS),
               "motor": motor, "fps": str(MOTORES[motor]["fps"])}
     log = open(SAL / f"{j['id']}.log", "w")
+    if motor == "h3" and h3_por_sd():
+        lanzar_h3_sd(j, params, log)
+        return
     if motor == "h3":
         (SAL / f"{j['id']}.json").write_text(json.dumps(params))
         for ext in ("prog", "fin"):
@@ -151,6 +195,32 @@ def lanzar(j: dict):
     LANZADOS[nombre_video(j)] = {"proc": proc, "t0": time.time(), "params": {
         "ancho": str(j["ancho"]), "alto": str(j["alto"]), "cuadros": str(cuadros), "pasos": str(PASOS), "shift": "8.0",
         "lora": f"{LORA} × 1.0"}}
+
+
+def lanzar_h3_sd(j: dict, params: dict, log):
+    """H3 con stable-diffusion.cpp: texto (o foto + texto) → AVI con sonido. 8 pasos turbo, shift 12/3 (los del motor)."""
+    j["via"] = "sd"
+    gpu = h3sd_gpu()
+    w, h = j["ancho"], j["alto"]
+    if not gpu:   # solo procesador: se genera a la mitad del tamaño y se agranda al armar el MP4 (4 veces menos cálculo)
+        w, h = _alinear32(w // 2), _alinear32(h // 2)
+        params["escala"] = f"{j['ancho']}x{j['alto']}"
+    params.update(via="sd", pasos=str(H3SD_PASOS), cuadros=str(j["cuadros"]), generado=f"{w}x{h}",
+                  equipo="tarjeta de video" if gpu else "procesador")
+    (SAL / f"{j['id']}.json").write_text(json.dumps(params))
+    medir = ["/usr/bin/time", "-l"] if sys.platform == "darwin" and Path("/usr/bin/time").exists() else []
+    p = {k: str(H3SD / f) for k, f in H3SD_PIEZAS.items()}
+    cmd = [*medir, str(SDCLI_GPU if gpu else SDCLI), "-M", "vid_gen",
+           "--diffusion-model", p["dit"], "--llm", p["llm"], "--embeddings-connectors", p["conector"],
+           "--vae", p["vae"], "--audio-vae", p["audio"], "--mmap", *(["--offload-to-cpu"] if gpu else []),
+           "--cfg-scale", "1.0", "--sampling-method", "euler", "--steps", str(H3SD_PASOS),
+           "-W", str(w), "-H", str(h), "--video-frames", str(j["cuadros"]), "--fps", "24", "--rng", "cpu",
+           "--seed", str(j["semilla"])]
+    if j.get("foto"):
+        cmd += ["-i", str(REF / j["foto"])]
+    cmd += ["-v", "-p", j["prompt_en"], "-o", f"salidas/{nombre_video(j)}.avi"]
+    proc = subprocess.Popen(cmd, cwd=RAIZ, stdout=log, stderr=subprocess.STDOUT, **_separado())
+    LANZADOS[nombre_video(j)] = {"proc": proc, "t0": time.time(), "params": params}
 
 
 def _separado() -> dict:
@@ -360,7 +430,7 @@ def leer_h3(log: Path, vivos: dict, params: dict) -> dict:
 
 def leer(log: Path, vivos: dict) -> dict:
     lado = _json(SAL / f"{log.stem}.json")
-    if lado.get("motor") == "h3":
+    if lado.get("motor") == "h3" and lado.get("via") != "sd":   # H3 por sd.cpp se lee como cualquier log de sd-cli
         return leer_h3(log, vivos, lado)
     txt = log.read_text(errors="replace").replace("\r", "\n")
     r = {"id": log.stem, "inicio": nacido(log), "fase": "cargando", "fases": {}}
@@ -409,6 +479,8 @@ def leer(log: Path, vivos: dict) -> dict:
         r["total_seg"] = float(m.group(1))
         mm = re.search(r"(\d+)\s+peak memory footprint", txt)
         r["pico_gb"] = round(int(mm.group(1)) / 2**30, 2) if mm else None
+    if video and not vivo and r["fase"] != "listo" and (SAL / f"{video}.avi").exists():
+        r["fase"] = "listo"   # Windows no tiene /usr/bin/time: sin la línea «real», el AVI guardado es la prueba
     err = re.findall(r"^\[E\].*", txt, re.M)
     if err:
         r["error"] = err[-1][:200]
@@ -453,7 +525,10 @@ def mp4(nombre: str) -> Path | None:
     if not avi.exists():
         return directo if directo.exists() else None  # H3 ya entrega MP4 con sonido
     if not out.exists() or out.stat().st_mtime < avi.stat().st_mtime:
-        filtro = ["-vf", INTERPOLA] if _json(SAL / f"{nombre.split('_')[0]}.json").get("liviano") else []
+        lado = _json(SAL / f"{nombre.split('_')[0]}.json")
+        filtro = ["-vf", INTERPOLA] if lado.get("liviano") else []
+        if lado.get("escala"):   # H3 solo con procesador se generó a la mitad: vuelve al tamaño pedido
+            filtro = ["-vf", "scale=" + lado["escala"].replace("x", ":") + ":flags=lanczos"]
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(avi), *filtro, "-c:v", "libx264", "-crf", "16",
                         "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)], check=True)
     return out
