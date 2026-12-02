@@ -1,0 +1,16 @@
+diff --git a/src/core/execution_engine.cpp b/src/core/execution_engine.cpp
+index 4b25a7f..f11056a 100644
+--- a/src/core/execution_engine.cpp
++++ b/src/core/execution_engine.cpp
+@@ -545,7 +545,10 @@ namespace sd {
+         const auto params       = collect_used_param_tensors(graph);
+         const auto& cached_plan = resolve_graph_cut_plan(graph);
+         auto manager            = manager_;
+-        const bool can_segment  = !is_multi_device() && !sd_backend_is_cpu(session_.backend_) &&
++        // JM VideoGen: SD_CPU_SEGMENTS=1 también corta el grafo cuando se calcula en el procesador, para que los pesos
++        // (con --params-backend diffusion=disk) entren y salgan de la RAM por bloques, como H3 UltraLite.
++        static const bool cpu_segments = [] { const char* v = std::getenv("SD_CPU_SEGMENTS"); return v && std::atoi(v) != 0; }();
++        const bool can_segment  = !is_multi_device() && (cpu_segments || !sd_backend_is_cpu(session_.backend_)) &&
+                                   session_.segmented_compute_ &&
+                                   cached_plan.valid && cached_plan.has_cuts && cached_plan.segments.size() > 1;
+         // An empty workspace request is a lower bound on the full graph's memory demand.

@@ -9,9 +9,14 @@ for p in git cmake ffmpeg curl python3; do falta "$p"; done
 bajar() { [ -s "$2" ] && { echo "  ya está: $2"; return; }; echo "  bajando $2"; curl -fL --retry 3 -o "$2.parcial" "$1" && mv "$2.parcial" "$2"; }
 
 echo "1/4 stable-diffusion.cpp (el motor rápido, solo procesador)"
+PARCHE="$PWD/motores/sdcpp-segmentos-cpu.patch"   # lee el modelo de H3 por bloques también en el procesador
+if [ -d sdcpp ] && ! git -C sdcpp apply --reverse --check "$PARCHE" 2>/dev/null; then
+  rm -f sdcpp/build/bin/sd-cli   # compilado sin el parche: se vuelve a compilar
+fi
 if [ ! -x sdcpp/build/bin/sd-cli ]; then
   [ -d sdcpp ] || git clone https://github.com/leejet/stable-diffusion.cpp sdcpp
   git -C sdcpp checkout -q 0915ceb && git -C sdcpp submodule update --init --recursive
+  git -C sdcpp apply --reverse --check "$PARCHE" 2>/dev/null || git -C sdcpp apply "$PARCHE"
   cmake -S sdcpp -B sdcpp/build -DCMAKE_BUILD_TYPE=Release -DSD_BUILD_SHARED_LIBS=OFF
   cmake --build sdcpp/build -j"$(python3 -c 'import os;print(max(1,(os.cpu_count() or 2)//2))')" --target sd-cli
 fi

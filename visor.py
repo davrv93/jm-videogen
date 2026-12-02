@@ -88,6 +88,22 @@ def h3sd_gpu() -> bool:
     return h3sd_gpu.r
 
 
+def _ram_total_gb() -> float:
+    try:
+        if ES_WIN:
+            import ctypes
+
+            class M(ctypes.Structure):
+                _fields_ = [("l", ctypes.c_ulong), ("c", ctypes.c_ulong), ("t", ctypes.c_ulonglong), ("a", ctypes.c_ulonglong),
+                            ("tp", ctypes.c_ulonglong), ("ap", ctypes.c_ulonglong), ("tv", ctypes.c_ulonglong),
+                            ("av", ctypes.c_ulonglong), ("ae", ctypes.c_ulonglong)]
+            m = M(); m.l = ctypes.sizeof(M); ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
+            return m.t / 2**30
+        return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30
+    except (OSError, ValueError, AttributeError):
+        return 0.0
+
+
 def _alinear32(x: int) -> int:
     return max(32, -(-x // 32) * 32)
 
@@ -210,16 +226,21 @@ def lanzar_h3_sd(j: dict, params: dict, log):
     (SAL / f"{j['id']}.json").write_text(json.dumps(params))
     medir = ["/usr/bin/time", "-l"] if sys.platform == "darwin" and Path("/usr/bin/time").exists() else []
     p = {k: str(H3SD / f) for k, f in H3SD_PIEZAS.items()}
+    # Con poca RAM (o sin tarjeta de video) el DiT se lee del disco por bloques, como H3 UltraLite, en vez de cargarlo
+    # entero (8,8 GB). En el procesador hace falta el parche motores/sdcpp-segmentos-cpu.patch (SD_CPU_SEGMENTS=1).
+    disco = not gpu or _ram_total_gb() < 16
     cmd = [*medir, str(SDCLI_GPU if gpu else SDCLI), "-M", "vid_gen",
            "--diffusion-model", p["dit"], "--llm", p["llm"], "--embeddings-connectors", p["conector"],
-           "--vae", p["vae"], "--audio-vae", p["audio"], "--mmap", *(["--offload-to-cpu"] if gpu else []),
+           "--vae", p["vae"], "--audio-vae", p["audio"], "--mmap",
+           *(["--params-backend", "diffusion=disk"] if disco else ["--offload-to-cpu"]),
            "--cfg-scale", "1.0", "--sampling-method", "euler", "--steps", str(H3SD_PASOS),
            "-W", str(w), "-H", str(h), "--video-frames", str(j["cuadros"]), "--fps", "24", "--rng", "cpu",
            "--seed", str(j["semilla"])]
     if j.get("foto"):
         cmd += ["-i", str(REF / j["foto"])]
     cmd += ["-v", "-p", j["prompt_en"], "-o", f"salidas/{nombre_video(j)}.avi"]
-    proc = subprocess.Popen(cmd, cwd=RAIZ, stdout=log, stderr=subprocess.STDOUT, **_separado())
+    proc = subprocess.Popen(cmd, cwd=RAIZ, stdout=log, stderr=subprocess.STDOUT,
+                            env={**os.environ, "SD_CPU_SEGMENTS": "1"}, **_separado())
     LANZADOS[nombre_video(j)] = {"proc": proc, "t0": time.time(), "params": params}
 
 
