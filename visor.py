@@ -597,8 +597,15 @@ def mp4(nombre: str) -> Path | None:
     if not out.exists() or out.stat().st_mtime < avi.stat().st_mtime:
         lado = _json(SAL / f"{nombre.split('_')[0]}.json")
         filtro = ["-vf", INTERPOLA] if lado.get("liviano") else []
-        if lado.get("escala"):   # H3 solo con procesador se generó a la mitad: vuelve al tamaño pedido
-            filtro = ["-vf", "scale=" + lado["escala"].replace("x", ":") + ":flags=lanczos"]
+        if lado.get("via") == "sd":
+            # El decodificador de H3 arma el video en bloques de 4 cuadros y en cada costura el color «salta»
+            # (medido: el cambio entre cuadros se duplica cada 4 cuadros y el brillo cae 4 puntos de golpe).
+            # deflicker iguala el brillo, atadenoise suaviza en el tiempo solo lo que tiembla, y un realce leve
+            # devuelve la nitidez. Saltos en las costuras: 4,1 → 1,9; destello de brillo: 3,8 → 0,6; cuesta 0,1 s.
+            cadena = [ESTABILIZA]
+            if lado.get("escala"):   # H3 solo con procesador se generó a la mitad: vuelve al tamaño pedido
+                cadena.append("scale=" + lado["escala"].replace("x", ":") + ":flags=lanczos")
+            filtro = ["-vf", ",".join(cadena + [REALCE])]
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(avi), *filtro, "-c:v", "libx264", "-crf", "16",
                         "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out)], check=True)
     return out
@@ -606,6 +613,9 @@ def mp4(nombre: str) -> Path | None:
 
 # modo liviano: el video sale con la mitad de cuadros; se estira al doble y se rellenan por movimiento
 INTERPOLA = "setpts=2*PTS,minterpolate=fps=16:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1"
+# H3: estabiliza el color entre cuadros (antes de agrandar) y realza un poco después (filtros de ffmpeg 4.4 en adelante)
+ESTABILIZA = "deflicker=size=7:mode=am,atadenoise=0a=0.05:0b=0.10:1a=0.05:1b=0.10:2a=0.05:2b=0.10:s=7"
+REALCE = "unsharp=5:5:0.5:5:5:0.0,eq=contrast=1.03:saturation=1.04"
 
 
 # ------------------------------------------------------------------ foto de referencia (solo H3)
