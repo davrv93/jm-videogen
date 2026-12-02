@@ -33,6 +33,7 @@ jobs:
           # Visual C++ Redistributable ni el Universal CRT) y solo AVX (corre en procesadores sin AVX2).
           - build: cpu-win7
             cflags: "/D_WIN32_WINNT=0x0601 /DWINVER=0x0601"
+            target: "--target sd-cli"   # sd-server usa cpp-httplib, que exige Windows 10; el estudio solo usa sd-cli
             defines: "-DGGML_NATIVE=OFF -DSD_BUILD_SHARED_LIBS=OFF -DGGML_AVX=ON -DGGML_AVX2=OFF -DGGML_FMA=OFF -DGGML_F16C=OFF -DGGML_OPENMP=OFF -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DCMAKE_POLICY_DEFAULT_CMP0091=NEW"
     env:
       VULKAN_VERSION: 1.4.328.1
@@ -70,7 +71,7 @@ jobs:
           cmake .. -DCMAKE_CXX_FLAGS='/bigobj ${{ matrix.cflags }}' -DCMAKE_C_FLAGS='${{ matrix.cflags }}' -G Ninja `
             -DCMAKE_C_COMPILER=cl.exe -DCMAKE_CXX_COMPILER=cl.exe `
             -DCMAKE_BUILD_TYPE=Release -DSD_SERVER_BUILD_FRONTEND=OFF ${{ matrix.defines }}
-          cmake --build .
+          cmake --build . ${{ matrix.target }}
 
       - name: Qué pide a Windows (DLL y funciones de kernel32)
         shell: pwsh
