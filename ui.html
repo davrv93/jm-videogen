@@ -257,7 +257,7 @@ body{grid-template-rows:auto 1fr auto}
 /* modo Escenas */
 .modos button{padding:10px 6px;gap:7px}
 .modos small{font-size:11.5px}
-.interruptor{display:grid;grid-template-columns:46px 1fr;gap:12px;align-items:start;cursor:pointer;background:color-mix(in srgb,var(--panel) 80%,transparent);border:1.5px solid var(--linea);border-radius:18px;padding:12px 14px}
+.interruptor{display:grid;grid-template-columns:46px 1fr;gap:12px;align-items:start;cursor:pointer;background:var(--panel);background:color-mix(in srgb,var(--panel) 80%,transparent);border:1.5px solid var(--linea);border-radius:18px;padding:12px 14px}
 .interruptor input{position:absolute;opacity:0}
 .interruptor .sw{width:44px;height:26px;border-radius:99px;background:var(--lavanda2);position:relative;transition:background .25s;margin-top:2px}
 .interruptor .sw i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--panel);transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
@@ -266,10 +266,10 @@ body{grid-template-rows:auto 1fr auto}
 .interruptor input:focus-visible+.sw{outline:2px solid var(--azul);outline-offset:2px}
 .interruptor b{display:block;font-weight:600}.interruptor small{display:block;font-size:13px;color:var(--media);line-height:1.4}
 .esc-lista{list-style:none;margin:0;padding:0;display:grid;gap:12px}
-.esc{position:relative;display:grid;grid-template-columns:34px 1fr;gap:12px;background:color-mix(in srgb,var(--panel) 88%,transparent);border:1.5px solid var(--linea);border-radius:20px;padding:12px 12px 12px 12px}
+.esc{position:relative;display:grid;grid-template-columns:34px 1fr;gap:12px;background:var(--panel);background:color-mix(in srgb,var(--panel) 88%,transparent);border:1.5px solid var(--linea);border-radius:20px;padding:12px 12px 12px 12px}
 .esc .num{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--lavanda);font-weight:650;font-size:15px}
 .esc .num svg.i{width:17px;height:17px}
-.esc.generando{border-color:var(--oro);background:color-mix(in srgb,var(--mantequilla) 80%,transparent)}
+.esc.generando{border-color:var(--oro);background:var(--mantequilla);background:color-mix(in srgb,var(--mantequilla) 80%,transparent)}
 .esc.generando .num{background:var(--oro);color:var(--panel)}
 .esc.generando .num svg.i{animation:gira 2.4s linear infinite}
 .esc.listo .num{background:var(--menta);color:var(--verde)}
@@ -290,7 +290,7 @@ body{grid-template-rows:auto 1fr auto}
 .esc .quitar svg.i{width:15px;height:15px}
 .esc-mas{justify-content:center;border:1.5px dashed var(--lavanda2);background:none;border-radius:18px;padding:12px;color:var(--azul);font-weight:600}
 .esc-mas:hover{border-style:solid}
-.esc-resumen{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:start;background:color-mix(in srgb,var(--lavanda) 85%,transparent);border-radius:18px;padding:14px 16px;font-size:15px;line-height:1.45}
+.esc-resumen{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:start;background:var(--lavanda);background:color-mix(in srgb,var(--lavanda) 85%,transparent);border-radius:18px;padding:14px 16px;font-size:15px;line-height:1.45}
 .esc-resumen svg.i{width:22px;height:22px;color:var(--azul);margin-top:1px}
 .esc-resumen b{font-weight:650}
 .esc-resumen small{display:block;color:var(--media);font-size:13.5px;margin-top:2px}
@@ -318,27 +318,27 @@ body{background:var(--cielo1)}
 .osa circle{fill:var(--estrella)}
 .osa .halo{fill:var(--estrella);opacity:0}
 .barra,.app,.dock{position:relative;z-index:1}
-.barra{background:color-mix(in srgb,var(--panel) 62%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom-color:color-mix(in srgb,var(--linea) 70%,transparent)}
-.dock{background:color-mix(in srgb,var(--panel) 74%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
-#panel{border-right-color:color-mix(in srgb,var(--linea) 60%,transparent)}
-.video,.espera li,.motor>span,textarea,.chip span{background:color-mix(in srgb,var(--panel) 86%,transparent)}
+.barra{background:var(--panel);background:color-mix(in srgb,var(--panel) 62%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom-color:var(--linea);border-bottom-color:color-mix(in srgb,var(--linea) 70%,transparent)}
+.dock{background:var(--panel);background:color-mix(in srgb,var(--panel) 74%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+#panel{border-right-color:var(--linea);border-right-color:color-mix(in srgb,var(--linea) 60%,transparent)}
+.video,.espera li,.motor>span,textarea,.chip span{background:var(--panel);background:color-mix(in srgb,var(--panel) 86%,transparent)}
 .lado::-webkit-scrollbar-thumb{border-color:transparent}
-.vacio{background:color-mix(in srgb,var(--panel) 78%,transparent)}
+.vacio{background:var(--panel);background:color-mix(in srgb,var(--panel) 78%,transparent)}
 /* toques: lo que se presiona cede un poco, como una tecla blanda */
 button,.chip span,.motor>span,details.exp summary{transition:transform .16s cubic-bezier(.3,1.6,.5,1),background-color .2s,border-color .2s}
 button:active:not(:disabled),.chip:active span,.motor:active>span,details.exp summary:active{transform:scale(.95)}
-.chip input:checked+span{box-shadow:0 0 0 3px color-mix(in srgb,var(--lavanda2) 45%,transparent)}
-.motor input:checked+span{box-shadow:0 8px 24px -14px color-mix(in srgb,var(--azul) 60%,transparent)}
+.chip input:checked+span{box-shadow:0 0 0 3px var(--lavanda2);box-shadow:0 0 0 3px color-mix(in srgb,var(--lavanda2) 45%,transparent)}
+.motor input:checked+span{box-shadow:0 8px 24px -14px var(--azul);box-shadow:0 8px 24px -14px color-mix(in srgb,var(--azul) 60%,transparent)}
 .marca{letter-spacing:-.02em}
 .chispita{position:fixed;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;background:var(--estrella);pointer-events:none;z-index:30}
-.tono{display:inline-flex;align-items:center;gap:8px;border:0;background:color-mix(in srgb,var(--lavanda) 80%,transparent);color:var(--media);font-size:14px;padding:6px 12px}
+.tono{display:inline-flex;align-items:center;gap:8px;border:0;background:var(--lavanda);background:color-mix(in srgb,var(--lavanda) 80%,transparent);color:var(--media);font-size:14px;padding:6px 12px}
 .tono[aria-pressed=false]{color:var(--tenue)}
 .tono .ondas{transition:opacity .2s}.tono[aria-pressed=false] .ondas{opacity:0}
 @media (max-width:900px){.osa{display:none}}
 
 /* liviano al hacer scroll */
-.barra{background:color-mix(in srgb,var(--panel) 93%,transparent)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-.dock{background:color-mix(in srgb,var(--panel) 96%,transparent)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.barra{background:var(--panel)!important;background:color-mix(in srgb,var(--panel) 93%,transparent)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.dock{background:var(--panel)!important;background:color-mix(in srgb,var(--panel) 96%,transparent)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 .firmamento .polvo i{animation:titila 4s ease-in-out infinite alternate;will-change:opacity}
 @keyframes titila{from{opacity:.06}to{opacity:.5}}
 @media (prefers-reduced-motion:reduce){.firmamento .polvo i{animation:none}}

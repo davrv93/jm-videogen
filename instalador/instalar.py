@@ -35,8 +35,24 @@ os.environ["PATH"] = os.pathsep.join(dict.fromkeys([str(RAIZ / "herramientas" / 
 AQUI = Path(__file__).resolve().parent
 PUERTO = 8795
 ES_WIN, ES_MAC = sys.platform.startswith("win"), sys.platform == "darwin"
+# Windows 7 = 6.1, 8 = 6.2, 8.1 = 6.3, 10 y 11 = 10.0. En 7 y 8.0 se usan un motor compilado para Windows 7
+# (sin funciones de Windows 8+, CRT estático) y ffmpeg 4.4.1, el último que corre ahí.
+WIN_VER = tuple(sys.getwindowsversion()[:2]) if ES_WIN else (0, 0)
+WIN_VIEJO = ES_WIN and WIN_VER < (6, 3)
+
+
+def nombre_windows() -> str:
+    if not ES_WIN:
+        return ""
+    v = sys.getwindowsversion()
+    if v.major >= 10:
+        return "Windows 11" if v.build >= 22000 else "Windows 10"
+    return {(6, 3): "Windows 8.1", (6, 2): "Windows 8", (6, 1): "Windows 7"}.get((v.major, v.minor), f"Windows {v.major}.{v.minor}")
+
+
 SD_TAG = "master-1163-0915ceb"   # la misma versión de stable-diffusion.cpp con la que se probó el estudio
 REPO = "https://github.com/davrv93/jm-videogen"
+MOTOR_JM = "motor-0915ceb-jm1"   # release con el motor de Windows parchado (trae jm-videogen.txt)
 
 # ------------------------------------------------------------------ componentes (lo que se puede instalar)
 
@@ -44,14 +60,21 @@ def componentes() -> list[dict]:
     hf = "https://huggingface.co"
     c = []
     if ES_WIN:
-        c.append({"id": "motor", "nombre": "Motor de video (stable-diffusion.cpp para Windows)", "mb": 19,
-                  "archivos": [(f"https://github.com/leejet/stable-diffusion.cpp/releases/download/{SD_TAG}/sd-master-0915ceb-bin-win-cpu-x64.zip",
+        # sd.cpp 0915ceb con el parche de lectura por bloques (motores/sdcpp-segmentos-cpu.patch), compilado por
+        # .github/workflows/motor-windows.yml: H3 corre con ~3 GB de RAM en vez de 10.
+        variante = "cpu-win7" if WIN_VIEJO else "cpu"
+        c.append({"id": "motor", "nombre": f"Motor de video (stable-diffusion.cpp para {nombre_windows()})", "mb": 20,
+                  "archivos": [(f"{REPO}/releases/download/{MOTOR_JM}/sd-0915ceb-jm-bin-win-{variante}-x64.zip",
                                 "descargas/sd-win.zip", "zip:motor")]})
     elif ES_MAC:
         c.append({"id": "motor", "nombre": "Motor de video (stable-diffusion.cpp para Mac con chip Apple)", "mb": 19,
                   "archivos": [(f"{REPO}/releases/download/motor-0915ceb/sd-cli-macos-arm64.zip", "descargas/sd-mac.zip", "zip:motor")]})
     if not shutil.which("ffmpeg"):
-        if ES_WIN:
+        if ES_WIN and WIN_VIEJO:   # las compilaciones actuales piden Windows 10; 4.4.1 (2021) todavía corre en 7 y 8
+            c.append({"id": "ffmpeg", "nombre": "ffmpeg 4.4.1 (arma los videos; versión para Windows 7 y 8)", "mb": 85,
+                      "archivos": [("https://github.com/GyanD/codexffmpeg/releases/download/4.4.1/ffmpeg-4.4.1-essentials_build.zip",
+                                    "descargas/ffmpeg-win.zip", "zipbin:herramientas/ffmpeg")]})
+        elif ES_WIN:
             c.append({"id": "ffmpeg", "nombre": "ffmpeg (arma los videos)", "mb": 120,
                       "archivos": [("https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip", "descargas/ffmpeg-win.zip", "zipbin:herramientas/ffmpeg")]})
         elif ES_MAC:
@@ -59,9 +82,9 @@ def componentes() -> list[dict]:
             c.append({"id": "ffmpeg", "nombre": "ffmpeg (arma los videos)", "mb": 57,
                       "archivos": [(f"{m}/ffmpeg.zip", "descargas/ffmpeg-mac.zip", "zip:herramientas/ffmpeg"),
                                    (f"{m}/ffprobe.zip", "descargas/ffprobe-mac.zip", "zip:herramientas/ffmpeg")]})
-    if ES_WIN:
-        c.append({"id": "motorgpu", "nombre": "Motor con tarjeta de video (Vulkan: NVIDIA, AMD o Intel), para H3", "mb": 31,
-                  "archivos": [(f"https://github.com/leejet/stable-diffusion.cpp/releases/download/{SD_TAG}/sd-master-0915ceb-bin-win-vulkan-x64.zip",
+    if ES_WIN and not WIN_VIEJO:   # en Windows 7 y 8.0: sin H3 ni Vulkan (equipos y controladores demasiado viejos)
+        c.append({"id": "motorgpu", "nombre": "Motor con tarjeta de video (Vulkan: NVIDIA, AMD o Intel), para H3", "mb": 32,
+                  "archivos": [(f"{REPO}/releases/download/{MOTOR_JM}/sd-0915ceb-jm-bin-win-vulkan-x64.zip",
                                 "descargas/sd-win-vulkan.zip", "zip:motor-gpu")]})
         # H3 UltraLite en formatos de stable-diffusion.cpp. La receta (DiT turbo Q3_K_M + Qwen3-VL-4B + ClipProj en vez del
         # lector de 32B) es la de JM Learning; el ClipProj sale de su release. Probado el 02-12-2026 (sd.cpp 0915ceb).
@@ -135,7 +158,10 @@ def _gpu() -> str:
     if ES_MAC:
         return "Integrada de Apple (chip Apple)" if platform.machine() == "arm64" else "Intel/AMD (Mac con Intel)"
     if ES_WIN:
-        r = _cmd(["powershell", "-NoProfile", "-Command", "(Get-CimInstance Win32_VideoController).Name -join ' / '"], 15)
+        # Get-CimInstance no existe en el PowerShell 2 de Windows 7: ahí se usa Get-WmiObject
+        r = _cmd(["powershell", "-NoProfile", "-Command",
+                  "try { (Get-CimInstance Win32_VideoController -ErrorAction Stop | % { $_.Name }) -join ' / ' } "
+                  "catch { (Get-WmiObject Win32_VideoController | % { $_.Name }) -join ' / ' }"], 20)
         return r or "No se pudo leer"
     return _cmd(["sh", "-c", "lspci | grep -i -E 'vga|3d' | cut -d: -f3"]) or "No se pudo leer"
 
@@ -167,7 +193,7 @@ def escanear() -> dict:
     except (OSError, subprocess.TimeoutExpired):
         docker = "cerrado"
     avx2 = _avx2()
-    equipo = {"sistema": f"{platform.system()} {platform.release()}", "arquitectura": arq, "procesador": _cpu(),
+    equipo = {"sistema": nombre_windows() or f"{platform.system()} {platform.release()}", "arquitectura": arq, "procesador": _cpu(),
               "nucleos": nucleos, "ram_gb": ram, "disco_libre_gb": libre, "gpu": _gpu(), "avx2": avx2,
               "docker": docker, "ffmpeg": bool(shutil.which("ffmpeg")), "python": platform.python_version()}
     # velocidad relativa (estimación): 1,0 = Mac M4 Pro de 12 núcleos, donde 2 s livianos tardan 107 s
@@ -185,21 +211,27 @@ def escanear() -> dict:
     gpu = equipo["gpu"].lower()
     dedicada = ES_WIN and bool(re.search(r"nvidia|geforce|rtx|gtx|quadro|radeon|\bamd\b|intel.*arc", gpu))
     integrada = ES_WIN and not dedicada and bool(re.search(r"intel|iris|uhd|vega|amd", gpu))
-    h3_listo = all((RAIZ / dst).exists() for _, dst, _m in next((k["archivos"] for k in componentes() if k["id"] == "h3"), []))
+    piezas_h3 = next((k["archivos"] for k in componentes() if k["id"] == "h3"), [])
+    h3_listo = bool(piezas_h3) and all((RAIZ / dst).exists() for _, dst, _m in piezas_h3)
     h3_disco = h3_listo or libre >= 16
-    if ES_WIN:
+    if WIN_VIEJO:
+        h3_modo = ("no", "", f"H3 necesita Windows 8.1, 10 u 11. En {nombre_windows()} usa Foto viva y el motor rápido "
+                             "en modo liviano.")
+    elif ES_WIN:
         if not h3_disco:
             h3_modo = ("no", "", "Necesita unos 16 GB libres en el disco para las piezas de H3 (14 GB).")
         elif dedicada and ram >= 8:
             h3_modo = ("ok", "depende de tu tarjeta de video",
                        "Tu tarjeta de video va leyendo el modelo del disco por partes. Cierra los juegos y programas pesados.")
-        elif ram >= 16:
-            h3_modo = ("limitado", "lento: unos 15 a 40 minutos por clip pequeño",
+        elif ram >= 6:
+            # el motor parchado lee el modelo del disco por bloques: unos 3 GB de RAM (probado el 02-12-2026)
+            h3_modo = ("limitado", "lento: unos 15 a 60 minutos por 1 s de video" if ram >= 12 else "muy lento: cerca de 1 hora por 1 s de video",
                        ("Con tu gráfica integrada se intenta primero; si no alcanza, va con el procesador. " if integrada else
                         "Sin tarjeta de video va con el procesador. ")
-                       + "Necesita unos 10 GB de memoria libre: cierra Chrome y Docker antes de generar.")
+                       + "Lee el modelo del disco por bloques y usa unos 3 GB de memoria: cierra el navegador y los "
+                         "programas pesados antes de generar. Mejor con disco SSD.")
         else:
-            h3_modo = ("no", "", "Necesita una tarjeta de video (NVIDIA, AMD o Intel Arc) o 16 GB de memoria.")
+            h3_modo = ("no", "", "Necesita al menos 8 GB de memoria (o una tarjeta de video).")
     else:
         h3_modo = (("aparte", "unos 6 a 10 minutos por clip",
                     "Tu Mac puede: instala H3 UltraLite (github.com/davrv93/h3-ultralite), que usa la GPU de la Mac.")
@@ -232,7 +264,10 @@ def escanear() -> dict:
         k["marcado"] = marcar.get(k["id"], True)
         k["listo"] = all((RAIZ / dst).exists() and (RAIZ / dst).stat().st_size > 0 for _, dst, modo in k["archivos"] if not modo)
         if k["id"] in ("motor", "motorgpu"):
-            k["listo"] = (RAIZ / ("motor" if k["id"] == "motor" else "motor-gpu") / ("sd-cli.exe" if ES_WIN else "sd-cli")).exists()
+            d = RAIZ / ("motor" if k["id"] == "motor" else "motor-gpu")
+            k["listo"] = (d / ("sd-cli.exe" if ES_WIN else "sd-cli")).exists()
+            if ES_WIN:   # el motor oficial sin parche (instalaciones anteriores) se reemplaza
+                k["listo"] = k["listo"] and (d / "jm-videogen.txt").exists()
         if k["id"] == "ffmpeg":
             k["listo"] = (RAIZ / "herramientas" / "ffmpeg" / ("ffmpeg.exe" if ES_WIN else "ffmpeg")).exists()
         if k.get("docker"):
@@ -279,15 +314,32 @@ def bajar(url: str, dst: Path, item: dict):
         if p.returncode != 0:
             raise RuntimeError(f"No se pudo descargar {dst.name}: {p.stderr.read().decode(errors='replace')[-200:]}")
     else:
-        desde = parcial.stat().st_size if parcial.exists() else 0
-        req = urllib.request.Request(url, headers={"User-Agent": "jm-videogen-instalador", **({"Range": f"bytes={desde}-"} if desde else {})})
-        with urllib.request.urlopen(req, timeout=60) as r, open(parcial, "ab" if desde and r.status == 206 else "wb") as f:
-            hecho = desde if r.status == 206 else 0
-            while True:
-                b = r.read(1 << 20)
-                if not b:
-                    break
-                f.write(b); hecho += len(b); item["hecho"] = base + hecho
+        try:
+            desde = parcial.stat().st_size if parcial.exists() else 0
+            req = urllib.request.Request(url, headers={"User-Agent": "jm-videogen-instalador", **({"Range": f"bytes={desde}-"} if desde else {})})
+            with urllib.request.urlopen(req, timeout=60) as r, open(parcial, "ab" if desde and r.status == 206 else "wb") as f:
+                hecho = desde if r.status == 206 else 0
+                while True:
+                    b = r.read(1 << 20)
+                    if not b:
+                        break
+                    f.write(b); hecho += len(b); item["hecho"] = base + hecho
+        except Exception as e:
+            if not ES_WIN:
+                raise
+            # Windows 7/8 sin curl: el Python 3.8 puede no reconocer certificados recientes. Se usa la red del propio
+            # Windows (que actualiza sus certificados raíz) con TLS 1.2. No retoma: baja el archivo completo.
+            log(f"Python no pudo descargar ({type(e).__name__}); se intenta con Windows.")
+            q = lambda s: "'" + str(s).replace("'", "''") + "'"
+            ps = ("[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]([int][Net.ServicePointManager]"
+                  f"::SecurityProtocol -bor 3072); (New-Object Net.WebClient).DownloadFile({q(url)}, {q(parcial)})")
+            parcial.unlink(missing_ok=True)
+            p = subprocess.Popen(["powershell", "-NoProfile", "-Command", ps], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            while p.poll() is None:
+                time.sleep(0.5)
+                item["hecho"] = base + (parcial.stat().st_size if parcial.exists() else 0)
+            if p.returncode != 0:
+                raise RuntimeError(f"No se pudo descargar {dst.name}: {p.stderr.read().decode(errors='replace')[-200:]}")
     if total and parcial.stat().st_size != total:
         raise RuntimeError(f"{dst.name} quedó incompleto ({parcial.stat().st_size} de {total} bytes). Vuelve a intentar.")
     item["hecho"] = base + parcial.stat().st_size
@@ -357,13 +409,40 @@ def crear_accesos():
     """«JM VideoGen» abre el estudio con este mismo Python."""
     py = sys.executable
     if ES_WIN:
+        nav = navegador_moderno()   # en Windows 7/8 el predeterminado puede ser Internet Explorer
+        abrir = f'start "" "{nav}" http://127.0.0.1:8794' if nav else 'start "" http://127.0.0.1:8794'
         (RAIZ / "JM VideoGen.bat").write_text(
-            f'@echo off\r\ncd /d "%~dp0"\r\nstart "" http://127.0.0.1:8794\r\n"{py}" visor.py\r\n', encoding="utf-8")
+            f'@echo off\r\ncd /d "%~dp0"\r\n{abrir}\r\n"{py}" visor.py\r\n', encoding="utf-8")
     else:
         f = RAIZ / "JM VideoGen.command"
         f.write_text(f'#!/bin/bash\ncd "$(dirname "$0")"\n(sleep 2; open http://127.0.0.1:8794) &\n"{py}" visor.py\n', encoding="utf-8")
         f.chmod(0o755)
     log("Acceso directo creado: «JM VideoGen» en la carpeta del estudio.")
+
+
+def navegador_moderno() -> str | None:
+    """En Windows 7 y 8 el navegador predeterminado suele ser Internet Explorer, que no puede con la interfaz:
+    se busca Chrome, Edge o Firefox en sus carpetas de siempre."""
+    if not ES_WIN:
+        return None
+    bases = [os.environ.get(k, "") for k in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA")]
+    rel = [r"Google\Chrome\Application\chrome.exe", r"Microsoft\Edge\Application\msedge.exe", r"Mozilla Firefox\firefox.exe"]
+    for r in rel:
+        for b in bases:
+            if b and Path(b, r).exists():
+                return str(Path(b, r))
+    return None
+
+
+def abrir_navegador(url: str):
+    nav = navegador_moderno()
+    try:
+        if nav:
+            subprocess.Popen([nav, url])
+            return
+    except OSError:
+        pass
+    webbrowser.open(url)
 
 
 def abrir_estudio() -> str:
@@ -435,5 +514,5 @@ if __name__ == "__main__":
     url = f"http://127.0.0.1:{PUERTO}/"
     print(f"Instalador de JM VideoGen en {url}  (deja esta ventana abierta hasta terminar)", flush=True)
     if not os.environ.get("JMVG_SIN_NAVEGADOR"):
-        threading.Timer(1.0, lambda: webbrowser.open(url)).start()
+        threading.Timer(1.0, lambda: abrir_navegador(url)).start()
     srv.serve_forever()

@@ -44,8 +44,24 @@ español (o subes una foto), el estudio la traduce sin IA, la pone en una cola y
 Notas:
 - El traductor español → inglés necesita **Docker Desktop** abierto. Sin él, escribe la escena en inglés en
   «Paso a paso».
-- En Windows, el motor es la versión oficial de stable-diffusion.cpp para procesador (`win-cpu-x64`). En Mac se usa
-  un binario compilado para chip Apple y macOS 13.3 o más nuevo, publicado en las *Releases* de este repositorio.
+- En Windows, el motor es stable-diffusion.cpp `0915ceb` con el parche de lectura por bloques, compilado por GitHub
+  Actions (`.github/workflows/motor-windows.yml`) y publicado en el release `motor-0915ceb-jm1`. Trae el runtime de
+  Visual C++ dentro: no hace falta instalar el *Visual C++ Redistributable*. En Mac se usa un binario compilado para
+  chip Apple y macOS 13.3 o más nuevo, publicado en las *Releases* de este repositorio.
+- **Versiones de Windows** (solo de 64 bits):
+
+  | | Windows 10 y 11 | Windows 8.1 | Windows 7 y 8 |
+  |---|---|---|---|
+  | Foto viva | sí | sí | sí |
+  | Motor rápido (Wan) | sí | sí | sí, con un motor aparte (un solo .exe, solo AVX) |
+  | H3 con sonido | sí | sí | no |
+  | Python portátil | 3.12 | 3.12 | 3.8 (el último que corre ahí) |
+  | ffmpeg | el actual | el actual | 4.4.1 |
+
+  En Windows 7 y 8 el instalador abre Chrome, Edge o Firefox si los encuentra, porque la interfaz no funciona en
+  Internet Explorer; el último Chrome para esas versiones es el 109, y la interfaz funciona en él. Si Python no
+  arranca en Windows 7, falta la actualización KB2533623 de Microsoft. Si la descarga de Python falla (Windows 7 sin
+  TLS 1.2), el instalador dice qué archivo bajar con el navegador y dónde dejarlo.
 - Mac con procesador Intel y Linux: usa la instalación manual de abajo.
 
 ### Instalación manual (Mac, Linux)
