@@ -839,6 +839,7 @@ async function tic(){let d;try{d=await (await fetch('/api/estado')).json()}catch
   // el trabajo que acaba de terminar viaja a su tarjeta
   if(G&&idAntes&&cambia){const card=document.querySelector(`.video[data-id="${idAntes}"]`);if(card)llegada(rectAntes,card)}
   pintarLinea(d.linea);
+  if(d.capacidades&&!aplicarCapacidades.hecho)aplicarCapacidades(d.capacidades);
   try{estadoEscenas(d)}catch(e){}
   primera=false}
 
@@ -1229,4 +1230,15 @@ $$('input.liviano').forEach(i=>i.addEventListener('change',()=>{S.liviano=i.chec
   pintarForm();try{pintarEscenas()}catch(e){};brindis(S.liviano?'Modo liviano: la mitad de cuadros y menos memoria':'Modo normal')}));
 {const f0=pintarEscenas;pintarEscenas=(...a)=>{const r=f0(...a);const l=$('#e-liviano');if(l){l.hidden=motorE()!=='wan';l.querySelector('input').checked=S.liviano}return r}}
 pintarForm();
+
+// ---------- lo que este equipo puede hacer: sin H3 no se ofrece «Calidad» ni la foto; sin traductor, se avisa
+function aplicarCapacidades(c){aplicarCapacidades.hecho=true;
+  if(!c.h3){$$('.motor.h3').forEach(l=>l.hidden=true);$$('.zona').forEach(z=>z.hidden=true);
+    $$('input[name=e-motor][value=h3]').forEach(i=>{i.disabled=true;i.closest('.chip').hidden=true});
+    if(S.motor==='h3'){S.motor='wan'}S.foto=null;
+    try{E.seguir=false;E.motor='wan';const sw=$('#e-sigue');if(sw){sw.checked=false;sw.closest('.interruptor').hidden=true}}catch(e){}
+    $$('.motores').forEach(f=>f.style.gridTemplateColumns='1fr');pintarForm();try{pintarEscenas()}catch(e){}}
+  if(!c.traductor){const n=document.createElement('p');n.className='aviso ojo';
+    n.innerHTML=ic('ojo')+'<span>El traductor no está instalado (necesita Docker Desktop). Escribe la escena en inglés en «Paso a paso», etapa 3.</span>';
+    $('#panel').insertBefore(n,$('#panel').children[1])}}
 </script></body></html>

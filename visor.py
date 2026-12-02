@@ -13,6 +13,7 @@ Sin dependencias de Python (biblioteca estándar); usa ffmpeg para servir el MP4
 from __future__ import annotations
 
 import hashlib
+import sys
 import json
 import os
 import re
@@ -25,13 +26,33 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 # ffmpeg y docker viven en Homebrew; si el servidor arranca desde un entorno recortado no los encuentra
-os.environ["PATH"] = os.pathsep.join(dict.fromkeys(
-    ["/opt/homebrew/bin", "/usr/local/bin", *os.environ.get("PATH", "").split(os.pathsep)]))
-
 RAIZ = Path(__file__).resolve().parent
+ES_WIN = sys.platform.startswith("win")
+os.environ["PATH"] = os.pathsep.join(dict.fromkeys(
+    [str(RAIZ / "herramientas" / "ffmpeg"), "/opt/homebrew/bin", "/usr/local/bin", *os.environ.get("PATH", "").split(os.pathsep)]))
 SAL = RAIZ / "salidas"
 COLA = RAIZ / "cola.json"
-SDCLI = RAIZ / "sdcpp" / "build" / "bin" / "sd-cli"
+SDCLI = next((f for f in (RAIZ / "motor" / ("sd-cli.exe" if ES_WIN else "sd-cli"), RAIZ / "sdcpp" / "build" / "bin" / "sd-cli")
+              if f.exists()), RAIZ / "motor" / "sd-cli")
+LANZADOS: dict[str, dict] = {}   # Windows: procesos que lanzó este servidor (no hay «ps»)
+
+
+def nacido(f: Path) -> float:
+    st = f.stat()
+    return getattr(st, "st_birthtime", st.st_ctime)
+
+
+def capacidades() -> dict:
+    """Lo que este equipo puede hacer, para que la interfaz no ofrezca lo que no hay."""
+    py_h3 = H3_RETO / ".venv" / ("Scripts/python.exe" if ES_WIN else "bin/python")
+    if not hasattr(capacidades, "docker"):
+        try:
+            capacidades.docker = subprocess.run(["docker", "image", "inspect", "apertium-es-en"], capture_output=True,
+                                                timeout=8).returncode == 0
+        except (OSError, subprocess.TimeoutExpired):
+            capacidades.docker = False
+    return {"h3": py_h3.exists() and not ES_WIN, "wan": SDCLI.exists(), "traductor": capacidades.docker,
+            "sistema": "windows" if ES_WIN else sys.platform}
 MOD = RAIZ / "modelos"
 PUERTO = 8794
 PASOS = 4
@@ -107,14 +128,15 @@ def lanzar(j: dict):
         if j.get("foto"):
             cmd += ["--foto", str(REF / j["foto"])]
         cmd += ["--prompt", j["prompt_en"]]   # el texto va al final: así ps deja leer los demás argumentos
-        subprocess.Popen(cmd, cwd=H3_RETO, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+        subprocess.Popen(cmd, cwd=H3_RETO, stdout=log, stderr=subprocess.STDOUT, **_separado())
         return
     params.update(shift="8.0", lora=f"{LORA} × 1.0")
     cuadros = (j["cuadros"] - 1) // 2 + 1 if j.get("liviano") else j["cuadros"]   # 33 → 17; se rellena al armar el MP4
     if j.get("liviano"):
         params.update(liviano="1", cuadros_generados=str(cuadros))
     (SAL / f"{j['id']}.json").write_text(json.dumps(params))
-    cmd = ["/usr/bin/time", "-l", str(SDCLI), "-M", "vid_gen", "--backend", "cpu",
+    medir = ["/usr/bin/time", "-l"] if sys.platform == "darwin" and Path("/usr/bin/time").exists() else []
+    cmd = [*medir, str(SDCLI), "-M", "vid_gen", "--backend", "cpu",
            "--diffusion-model", str(MOD / "Wan2.1-T2V-1.3B-calibrated-Q4_K_S.gguf"),
            "--tae", str(MOD / "taew2_1.safetensors"), "--t5xxl", str(MOD / "umt5-xxl-encoder-Q3_K_M.gguf"),
            "--lora-model-dir", str(RAIZ / "loras"), "-p", f"{j['prompt_en']} <lora:{LORA}:1.0>",
@@ -125,7 +147,15 @@ def lanzar(j: dict):
            # 12 cuadros («flashes»). Mosaicos de 192 px en el espacio para que la memoria siga en ~2,3 GiB.
            "--extra-tiling-args", f"temporal_tile_frames={(cuadros - 1) // 4 + 1},temporal_tile_overlap=1", "-v",
            "-o", f"salidas/{nombre_video(j)}.avi"]
-    subprocess.Popen(cmd, cwd=RAIZ, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    proc = subprocess.Popen(cmd, cwd=RAIZ, stdout=log, stderr=subprocess.STDOUT, **_separado())
+    LANZADOS[nombre_video(j)] = {"proc": proc, "t0": time.time(), "params": {
+        "ancho": str(j["ancho"]), "alto": str(j["alto"]), "cuadros": str(cuadros), "pasos": str(PASOS), "shift": "8.0",
+        "lora": f"{LORA} × 1.0"}}
+
+
+def _separado() -> dict:
+    """El motor sigue vivo aunque se reinicie el servidor."""
+    return {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if ES_WIN else {"start_new_session": True}
 
 
 def obrero():
@@ -212,8 +242,29 @@ def traducir(es: str) -> dict:
 
 # ------------------------------------------------------------------ progreso (logs de sd-cli)
 
+def _procesos_win() -> dict[str, dict]:
+    vivos = {}
+    for nombre, d in list(LANZADOS.items()):
+        if d["proc"].poll() is not None:
+            LANZADOS.pop(nombre, None)
+            continue
+        rss = 0.0
+        try:   # memoria del proceso: «tasklist» da «123.456 K»
+            r = subprocess.run(["tasklist", "/FI", f"PID eq {d['proc'].pid}", "/FO", "CSV", "/NH"], capture_output=True,
+                               text=True, timeout=5).stdout
+            m = re.findall(r'"([\d.,\s]+) K"', r)
+            if m:
+                rss = int(re.sub(r"\D", "", m[-1])) / 1048576
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        vivos[nombre] = {"pid": d["proc"].pid, "rss_gb": round(rss, 2), "seg": int(time.time() - d["t0"]), "params": d["params"]}
+    return vivos
+
+
 def procesos() -> dict[str, dict]:
     """sd-cli vivos, por nombre de salida: {c003_...: {pid, rss_gb, seg, params}}."""
+    if ES_WIN:
+        return _procesos_win()
     out = subprocess.run(["ps", "-axo", "pid=,rss=,etime=,command="], capture_output=True, text=True).stdout
     vivos = {}
     for ln in out.splitlines():
@@ -251,7 +302,7 @@ def _json(f: Path) -> dict:
 
 def leer_h3(log: Path, vivos: dict, params: dict) -> dict:
     """Corrida de H3: el avance viene de <id>.prog.json (lo escribe el motor) y el final de <id>.fin.json."""
-    r = {"id": log.stem, "inicio": log.stat().st_birthtime, "fase": "cargando", "fases": {}, "params": params}
+    r = {"id": log.stem, "inicio": nacido(log), "fase": "cargando", "fases": {}, "params": params}
     clave = next((k for k in vivos if k.startswith(log.stem + "_")), None)
     vivo = vivos.get(clave)
     r["nombre"] = clave or next((f.stem for f in SAL.glob(f"{log.stem}_h3_*.mp4")), log.stem)
@@ -289,7 +340,7 @@ def leer(log: Path, vivos: dict) -> dict:
     if lado.get("motor") == "h3":
         return leer_h3(log, vivos, lado)
     txt = log.read_text(errors="replace").replace("\r", "\n")
-    r = {"id": log.stem, "inicio": log.stat().st_birthtime, "fase": "cargando", "fases": {}}
+    r = {"id": log.stem, "inicio": nacido(log), "fase": "cargando", "fases": {}}
     m = re.search(r"save result video to '([^']+)'", txt)
     video = Path(m.group(1)).stem if m else None
     clave = next((k for k in vivos if k.startswith(log.stem + "_") or k == log.stem), None)
@@ -352,7 +403,7 @@ def estado() -> dict:
     c = leer_cola()
     por_id = {j["id"]: j for j in c["trabajos"]}
     corridas = []
-    for f in sorted(SAL.glob("*.log"), key=lambda f: f.stat().st_birthtime, reverse=True):
+    for f in sorted(SAL.glob("*.log"), key=nacido, reverse=True):
         r = leer(f, vivos)
         j = por_id.get(r["id"])
         r["motor"] = r["params"].get("motor") or "wan"
@@ -370,7 +421,8 @@ def estado() -> dict:
                         for j in c["trabajos"] if j.get("serie")},
             "terminadas": [r for r in corridas if "vivo" not in r][:40],
             "papelera": papelera_info(),
-            "linea": linea_resuelta(corridas, c)}
+            "linea": linea_resuelta(corridas, c),
+            "capacidades": capacidades()}
 
 
 def mp4(nombre: str) -> Path | None:

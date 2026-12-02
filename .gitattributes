@@ -1,0 +1,5 @@
+# Windows necesita CRLF en sus scripts; Mac y Linux, LF
+*.bat -text
+*.ps1 -text
+*.command text eol=lf
+*.sh text eol=lf

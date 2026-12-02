@@ -15,3 +15,9 @@ __pycache__/
 .DS_Store
 # versión vieja de la interfaz
 ui.anterior.html
+# lo que descarga el instalador y los accesos que crea en cada equipo
+motor/
+herramientas/
+descargas/
+JM VideoGen.command
+JM VideoGen.bat

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Instalar JM VideoGen</title>
+<style>
+:root{--fondo:#f6f5fc;--panel:#fff;--tinta:#141a46;--media:#5b6088;--tenue:#9a9ebe;--linea:#e6e4f3;--lavanda:#e6eaff;--lavanda2:#c9d2ff;
+  --azul:#3d6bff;--mantequilla:#fdf1cf;--oro:#b98420;--menta:#daf3e7;--verde:#27805a;--rosa:#fbdfe2;--rojo:#b5384a}
+@media (prefers-color-scheme:dark){:root{--fondo:#11142c;--panel:#191e40;--tinta:#eceeff;--media:#aab0d8;--tenue:#6f759f;--linea:#2a305e;
+  --lavanda:#262e66;--lavanda2:#3a4699;--azul:#93aaff;--mantequilla:#3f381f;--oro:#e7c56c;--menta:#1d4536;--verde:#7fd6ae;--rosa:#4a2430;--rojo:#ff9aa8}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:16px/1.5 "Avenir Next","Avenir","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+header{display:flex;align-items:center;gap:14px;padding:18px 28px;background:var(--panel);border-bottom:1px solid var(--linea)}
+header img{width:48px;height:48px;background:var(--lavanda);border-radius:14px;padding:4px}
+header h1{margin:0;font-size:22px;font-weight:650;letter-spacing:-.02em}header small{display:block;font-size:13px;font-weight:400;color:var(--media)}
+main{max-width:980px;margin:0 auto;padding:28px 20px 80px;display:grid;gap:30px}
+h2{font-size:18px;font-weight:650;margin:0 0 12px;display:flex;gap:10px;align-items:center}
+h2 b{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--tinta);color:var(--fondo);font-size:14px}
+.ayuda{color:var(--media);font-size:14px;margin:-6px 0 12px}
+.equipo{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.dato{background:var(--panel);border:1.5px solid var(--linea);border-radius:16px;padding:12px 14px}
+.dato small{display:block;color:var(--media);font-size:12.5px}.dato b{font-weight:600;font-size:15.5px;overflow-wrap:anywhere}
+.dato.bien{border-color:var(--menta)}.dato.ojo{border-color:var(--oro)}.dato.mal{border-color:var(--rosa)}
+.modos{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.modo{background:var(--panel);border:1.5px solid var(--linea);border-radius:18px;padding:14px 16px;display:grid;gap:6px}
+.modo .cab{display:flex;justify-content:space-between;gap:8px;align-items:center}.modo b{font-weight:650}
+.chip{font-size:12.5px;font-weight:600;border-radius:99px;padding:2px 10px;white-space:nowrap}
+.chip.ok{background:var(--menta);color:var(--verde)}.chip.limitado,.chip.aparte{background:var(--mantequilla);color:var(--oro)}.chip.no{background:var(--rosa);color:var(--rojo)}
+.modo p{margin:0;font-size:14px;color:var(--media)}.modo .t{font-size:13.5px;color:var(--tinta)}
+.comp{display:grid;gap:8px}
+.comp label{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;background:var(--panel);border:1.5px solid var(--linea);border-radius:16px;padding:12px 14px;cursor:pointer}
+.comp input{width:20px;height:20px;accent-color:var(--azul)}
+.comp .tam{color:var(--media);font-size:14px;white-space:nowrap}.comp .ya{color:var(--verde);font-weight:600}
+.comp label.off{opacity:.55;cursor:not-allowed}
+.resumen{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;margin-top:12px;font-size:15px}
+button{font:inherit;cursor:pointer;border:0;border-radius:16px;background:var(--tinta);color:var(--fondo);font-size:17px;font-weight:600;padding:14px 26px}
+button:hover{background:var(--azul);color:#fff}button:disabled{opacity:.45;cursor:default}
+.prog{display:grid;gap:10px}
+.barra{height:12px;border-radius:99px;background:var(--lavanda);overflow:hidden}.barra i{display:block;height:100%;width:0;background:var(--azul);border-radius:99px;transition:width .5s}
+.barra.indet i{width:30%;animation:va 1.4s ease-in-out infinite}@keyframes va{from{transform:translateX(-100%)}to{transform:translateX(340%)}}
+.it{background:var(--panel);border:1.5px solid var(--linea);border-radius:16px;padding:12px 14px;display:grid;gap:8px}
+.it .cab{display:flex;justify-content:space-between;gap:10px;font-size:14.5px}.it .cab span{color:var(--media);white-space:nowrap;font-variant-numeric:tabular-nums}
+.it.listo{border-color:var(--menta)}.it.listo .barra i{background:var(--verde)}.it.error{border-color:var(--rosa)}
+.total{font-size:15px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+details{font-size:13px;color:var(--media)}pre{white-space:pre-wrap;background:var(--panel);border:1px solid var(--linea);border-radius:12px;padding:10px;max-height:220px;overflow:auto}
+.aviso{background:var(--rosa);color:var(--rojo);border-radius:14px;padding:12px 14px}
+.fin{background:var(--menta);border-radius:20px;padding:22px;display:grid;gap:12px;justify-items:start}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){.barra.indet i{animation:none;width:100%}}
+</style></head><body>
+<header><img src="/logo.svg" alt=""><div><h1>Instalar JM VideoGen</h1><small>Videos con IA en tu computadora, sin nube ni suscripciones</small></div></header>
+<main>
+  <section><h2><b>1</b>Tu equipo</h2><p class="ayuda" id="escaneando">Revisando tu computadora…</p><div class="equipo" id="equipo"></div></section>
+  <section><h2><b>2</b>Lo que podrás hacer</h2><p class="ayuda">Los tiempos son estimaciones para tu equipo; se miden de verdad al usar el estudio.</p><div class="modos" id="modos"></div></section>
+  <section id="s-comp"><h2><b>3</b>Qué instalar</h2><p class="ayuda">Marcamos lo que tu equipo puede usar. Si algo se corta, al reintentar sigue desde donde quedó.</p>
+    <div class="comp" id="comp"></div>
+    <div class="resumen"><span id="tot"></span><button id="ir" disabled>Instalar</button></div></section>
+  <section id="s-prog" hidden><h2><b>4</b>Instalando</h2>
+    <div class="prog"><div class="total"><span id="t-txt"></span><span id="t-vel"></span></div><div class="barra" id="t-barra"><i></i></div>
+      <div id="items" class="prog"></div><p class="aviso" id="error" hidden></p>
+      <details><summary>Ver el registro</summary><pre id="log"></pre></details></div></section>
+  <section id="s-fin" hidden><div class="fin"><h2 style="margin:0">¡Listo! JM VideoGen está instalado</h2>
+    <p style="margin:0">Desde ahora lo abres con «JM VideoGen» en la carpeta del estudio. El estudio corre en tu equipo; esta ventana del instalador ya se puede cerrar.</p>
+    <button id="abrir">Abrir JM VideoGen</button></div></section>
+</main>
+<script src="/gsap.min.js"></script>
+<script>
+const $=s=>document.querySelector(s), esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const G=window.gsap&&!matchMedia('(prefers-reduced-motion: reduce)').matches?window.gsap:null;
+const gb=x=>(x>=1024?(x/1024).toFixed(1)+' GB':Math.round(x)+' MB').replace('.',',');
+let E=null, sondeo=null;
+async function escanear(){E=await (await fetch('/api/escaneo')).json();const q=E.equipo;
+  const dato=(t,v,cl='')=>`<div class="dato ${cl}"><small>${t}</small><b>${esc(v)}</b></div>`;
+  $('#equipo').innerHTML=[dato('Sistema',q.sistema+' · '+q.arquitectura),dato('Procesador',q.procesador),dato('Núcleos',q.nucleos),
+    dato('Memoria',String(q.ram_gb).replace('.',',')+' GB',q.ram_gb>=8?'bien':q.ram_gb>=4?'ojo':'mal'),
+    dato('Disco libre',String(q.disco_libre_gb).replace('.',',')+' GB',q.disco_libre_gb>=8?'bien':q.disco_libre_gb>=6?'ojo':'mal'),
+    dato('Tarjeta gráfica',q.gpu),dato('Instrucciones AVX2',q.avx2===null?'No aplica (chip ARM)':q.avx2?'Sí':'No',q.avx2===false?'ojo':''),
+    dato('Docker',{listo:'Abierto y listo',cerrado:'Instalado, pero cerrado',no:'No instalado'}[q.docker],q.docker==='listo'?'bien':'ojo'),
+    dato('ffmpeg',q.ffmpeg?'Ya lo tienes':'Se instala ahora')].join('');
+  $('#escaneando').textContent='Esto encontramos en tu computadora.';
+  const ET={ok:'Disponible',limitado:'Con límites',aparte:'Se instala aparte',no:'No disponible'};
+  $('#modos').innerHTML=E.modos.map(m=>`<div class="modo"><div class="cab"><b>${esc(m.nombre)}</b><span class="chip ${m.estado}">${ET[m.estado]}</span></div>
+    <p>${esc(m.que)}</p>${m.tiempo&&m.estado!=='no'?`<span class="t">⏱ ${esc(m.tiempo)}</span>`:''}<p>${esc(m.porque)}</p></div>`).join('');
+  $('#comp').innerHTML=E.componentes.map(c=>{const off=c.docker&&!c.posible;
+    return `<label class="${off?'off':''}"><input type="checkbox" value="${c.id}" ${c.marcado&&!off&&!c.listo?'checked':''} ${off?'disabled':''}>
+      <span>${esc(c.nombre)}${off?'<br><small style="color:var(--media)">Abre Docker Desktop y vuelve a cargar esta página para instalarlo.</small>':''}</span>
+      <span class="tam">${c.listo?'<span class="ya">Ya instalado</span>':gb(c.mb)}</span></label>`}).join('');
+  document.querySelectorAll('#comp input').forEach(i=>i.onchange=total);total();
+  if(G){G.from('.dato',{y:14,opacity:0,stagger:.04,duration:.35,clearProps:'all'});G.from('.modo',{y:14,opacity:0,stagger:.06,duration:.4,delay:.2,clearProps:'all'})}}
+function total(){const ids=[...document.querySelectorAll('#comp input:checked')].map(i=>i.value), mb=E.componentes.filter(c=>ids.includes(c.id)).reduce((a,c)=>a+c.mb,0);
+  const libre=E.equipo.disco_libre_gb*1000, falta=mb>libre-500;
+  $('#tot').innerHTML=ids.length?`Vas a descargar <b>${gb(mb)}</b>${falta?` — <span style="color:var(--rojo)">no alcanza el disco (${gb(libre)} libres)</span>`:''}`:'Nada marcado.';
+  $('#ir').disabled=!ids.length||falta}
+$('#ir').onclick=async()=>{const ids=[...document.querySelectorAll('#comp input:checked')].map(i=>i.value);
+  $('#ir').disabled=true;await fetch('/api/instalar',{method:'POST',body:JSON.stringify({ids})});
+  $('#s-prog').hidden=false;$('#s-prog').scrollIntoView({behavior:'smooth'});sondeo=setInterval(progreso,700);progreso()};
+let antes={t:0,b:0},vel=0;
+async function progreso(){const p=await (await fetch('/api/progreso')).json();
+  const hecho=p.items.reduce((a,i)=>a+i.hecho,0), estim=p.items.reduce((a,i)=>a+Math.max(i.total,i.mb*1e6),0);
+  const ahora=performance.now()/1000;if(antes.t){const v=(hecho-antes.b)/(ahora-antes.t);vel=vel?vel*.7+v*.3:v}antes={t:ahora,b:hecho};
+  const pc=estim?Math.min(100,100*hecho/estim):0, resta=vel>1e4?(estim-hecho)/vel:0;
+  $('#t-barra i').style.width=pc+'%';$('#t-txt').textContent=`${gb(hecho/1e6)} de unos ${gb(estim/1e6)} (${Math.round(pc)} %)`;
+  $('#t-vel').textContent=p.fase==='instalando'&&vel>1e4?`${gb(vel/1e6)}/s · faltan ${resta>90?Math.round(resta/60)+' min':Math.round(resta)+' s'}`:'';
+  $('#items').innerHTML=p.items.map(i=>{const t=Math.max(i.total,i.mb*1e6), indet=i.estado==='trabajando'&&!i.total&&!i.hecho;
+    return `<div class="it ${i.estado}"><div class="cab"><b>${esc(i.nombre)}</b><span>${{espera:'En espera',trabajando:i.hecho?gb(i.hecho/1e6)+' de '+gb(t/1e6):'Preparando…',listo:'Listo ✓',error:'Falló'}[i.estado]}</span></div>
+      <div class="barra ${indet?'indet':''}"><i style="width:${i.estado==='listo'?100:Math.min(100,100*i.hecho/t)}%"></i></div></div>`}).join('');
+  $('#log').textContent=p.log.join('\n');
+  if(p.fase==='error'){clearInterval(sondeo);$('#error').hidden=false;$('#error').innerHTML=esc(p.error)+'<br><br><button onclick="reintentar()">Reintentar</button>'}
+  if(p.fase==='listo'){clearInterval(sondeo);$('#s-fin').hidden=false;$('#s-fin').scrollIntoView({behavior:'smooth'});if(G)G.from('.fin',{scale:.95,opacity:0,duration:.5,ease:'back.out(1.6)'})}}
+async function reintentar(){$('#error').hidden=true;const ids=[...document.querySelectorAll('#comp input:checked')].map(i=>i.value);
+  await fetch('/api/instalar',{method:'POST',body:JSON.stringify({ids})});sondeo=setInterval(progreso,700)}
+$('#abrir').onclick=async()=>{$('#abrir').disabled=true;$('#abrir').textContent='Abriendo…';const r=await (await fetch('/api/abrir',{method:'POST'})).json();location.href=r.url};
+escanear();
+</script></body></html>

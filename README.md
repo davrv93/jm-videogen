@@ -23,9 +23,33 @@ español (o subes una foto), el estudio la traduce sin IA, la pone en una cola y
 - **Interfaz:** HTML, CSS y JavaScript puros con GSAP, sonidos de arpa hechos en el navegador (sin archivos), modo
   claro y oscuro, y portadas para que la lista de videos no se trabe al hacer scroll.
 
-## Instalar
+## Instalar (Windows y Mac, con doble clic)
 
-Necesitas git, cmake, un compilador de C++, ffmpeg, Python 3 y Docker abierto (para el traductor).
+1. Descarga el proyecto: botón verde **Code → Download ZIP** en GitHub, y descomprímelo donde quieras guardar el
+   estudio (necesita unos 5 GB libres).
+2. Abre el instalador:
+   - **Windows:** doble clic en `Instalar JM VideoGen.bat`. Si tu PC no tiene Python, baja uno portátil (11 MB)
+     dentro de la carpeta; no instala nada en el sistema ni pide permisos de administrador.
+   - **Mac (chip Apple):** doble clic en `Instalar JM VideoGen.command`. La primera vez macOS puede bloquearlo:
+     clic derecho → **Abrir**. Si falta Python, macOS ofrece instalar sus herramientas.
+3. Se abre una página en tu navegador que:
+   - **escanea tu equipo** (sistema, procesador, núcleos, memoria, disco, tarjeta gráfica, AVX2, Docker y ffmpeg);
+   - te dice **qué modos podrás usar** y cuánto tardaría cada uno (estimación);
+   - marca **qué instalar** y muestra el **progreso** de cada descarga (si se corta, al reintentar sigue donde quedó):
+     el motor (stable-diffusion.cpp ya compilado), ffmpeg, los modelos de Wan (unos 4 GB), Foto viva y el traductor.
+4. Al terminar, **Abrir JM VideoGen**. Después lo abres con `JM VideoGen` (.bat en Windows, .command en Mac) dentro
+   de la carpeta del estudio.
+
+Notas:
+- El traductor español → inglés necesita **Docker Desktop** abierto. Sin él, escribe la escena en inglés en
+  «Paso a paso».
+- En Windows, el motor es la versión oficial de stable-diffusion.cpp para procesador (`win-cpu-x64`). En Mac se usa
+  un binario compilado para chip Apple y macOS 13.3 o más nuevo, publicado en las *Releases* de este repositorio.
+- Mac con procesador Intel y Linux: usa la instalación manual de abajo.
+
+### Instalación manual (Mac, Linux)
+
+Necesitas git, cmake, un compilador de C++, ffmpeg, Python 3 y Docker.
 
 ```bash
 git clone https://github.com/davrv93/jm-videogen.git
@@ -33,9 +57,6 @@ cd jm-videogen
 ./instalar.sh          # compila stable-diffusion.cpp y descarga unos 4 GB de modelos
 python3 visor.py       # abre http://127.0.0.1:8794
 ```
-
-El servidor usa solo la biblioteca estándar de Python. Todo queda en tu equipo: la cola en `cola.json`, la línea en
-`linea.json` y los videos en `salidas/`.
 
 ## Motor de calidad (H3, opcional)
 
@@ -54,7 +75,9 @@ repositorio. Si lo tienes, indica dónde está con la variable `JMVG_H3` (por de
 | `traductor/Dockerfile` | Imagen de Apertium para traducir sin internet |
 | `tools/captura.mjs` | Pruebas sin ventana (Chrome headless): capturas, modo oscuro (`OSCURO=1`), PC lenta (`LENTO=6`) |
 | `tools/banco_*.sh` | Bancos de tiempo y memoria de Wan |
-| `instalar.sh` | Compila y descarga todo lo que no va en el repositorio |
+| `instalar.sh` | Compila y descarga todo lo que no va en el repositorio (instalación manual) |
+| `instalador/` | Instalador con interfaz web para Windows y Mac (`instalar.py`, `ui.html`, `preparar-windows.ps1`) |
+| `Instalar JM VideoGen.bat` / `.command` | Doble clic para instalar en Windows / Mac |
 
 ## Licencias de lo que se descarga
 
