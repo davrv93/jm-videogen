@@ -72,6 +72,10 @@ button:focus-visible,.chip input:focus-visible+span,.motor input:focus-visible+s
 .chips{display:flex;gap:8px;flex-wrap:wrap;border:0;padding:0;margin:0}
 .chip{cursor:pointer}.chip input{position:absolute;opacity:0}
 .chip span{display:block;padding:7px 14px;border-radius:99px;border:1.5px solid var(--linea);background:var(--panel);font-size:15px}
+.ejemplos{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 2px}
+.ejemplos>span{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--media);margin-right:2px}.ejemplos>span svg.i{width:15px;height:15px}
+.ejemplos button{font:inherit;font-size:13px;padding:5px 12px;border-radius:99px;border:1.5px solid var(--linea);background:var(--panel);color:var(--tinta);cursor:pointer}
+.ejemplos button:hover{border-color:var(--lavanda2);background:var(--lavanda)}
 .chip small{color:var(--tenue);font-size:13px}
 .chip input:checked+span{background:var(--lavanda);border-color:var(--lavanda2);font-weight:600}
 .semilla{display:flex;gap:8px}.semilla input{width:120px;padding:7px 12px;border-radius:99px}
@@ -348,6 +352,28 @@ button:active:not(:disabled),.chip:active span,.motor:active>span,details.exp su
 /* video final: HD, Full HD o 4K con logo y etiqueta */
 dialog.final{border:1.5px solid var(--lavanda2);border-radius:24px;background:var(--panel);color:var(--tinta);padding:0;width:min(760px,calc(100vw - 24px));max-height:calc(100vh - 24px)}
 dialog.final::backdrop{background:rgba(20,26,70,.45)}
+/* la barra de arriba no parte sus botones en dos líneas; el sello se esconde si no cabe */
+.barra .tono,.barra .sello,.barra a.tono{white-space:nowrap}
+@media (max-width:1400px){.barra .sello{display:none}}
+/* instalar la skill en el agente de IA */
+dialog.agente{border:1.5px solid var(--lavanda2);border-radius:24px;background:var(--panel);color:var(--tinta);padding:0;width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 24px)}
+dialog.agente::backdrop{background:rgba(20,26,70,.45)}
+.agente .campo{display:grid;gap:6px}.agente .campo b{font-size:14px}
+.agente input[type=password],.agente textarea{font:inherit;padding:9px 12px;border:1.5px solid var(--linea);border-radius:12px;background:var(--fondo);color:var(--tinta);width:100%;box-sizing:border-box}
+.agente textarea{min-height:70px;resize:vertical}
+.agente .fila2{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.agente .nota{font-size:13px;color:var(--media);margin:0;line-height:1.45}.agente .nota.ok{color:var(--verde)}.agente .nota.mal{color:var(--rojo)}
+.agente video{width:100%;max-height:320px;border-radius:14px;background:#000}
+.agente .barra{height:6px;border-radius:99px;background:var(--linea);overflow:hidden}.agente .barra i{display:block;height:100%;width:0;background:var(--azul);transition:width .4s}
+.agente .cuerpo{display:grid;gap:10px;padding:22px}
+.agente h2{margin:0 0 4px;font-size:20px}.agente .sub{margin:0 0 6px;color:var(--media);font-size:14px;line-height:1.45}
+.agente .op{display:grid;grid-template-columns:48px 1fr auto;gap:14px;align-items:center;padding:12px 14px;border:1.5px solid var(--linea);border-radius:18px;background:var(--fondo)}
+.agente .op.ok{border-color:var(--verde);background:var(--menta)}
+.agente .logo{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:var(--panel);border:1.5px solid var(--linea)}
+.agente .logo svg{width:28px;height:28px}
+.agente .op b{font-size:16px}.agente .op small{display:block;color:var(--media);font-size:13px;line-height:1.4}
+.agente .op.ok small{color:var(--verde)}
+.agente .pie{display:flex;justify-content:flex-end;padding:14px 22px;border-top:1.5px solid var(--linea)}
 .final .cuerpo{display:grid;grid-template-columns:minmax(0,240px) 1fr;gap:22px;padding:22px}
 @media (max-width:640px){.final .cuerpo{grid-template-columns:1fr}.final .vista{max-width:220px;margin:auto}}
 .final h2{margin:0 0 4px;font-size:20px}.final .sub{margin:0 0 14px;color:var(--media);font-size:14px}
@@ -379,6 +405,12 @@ dialog.final::backdrop{background:rgba(20,26,70,.45)}
   <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/></symbol>
   <symbol id="i-rayo" viewBox="0 0 24 24"><path d="M13 3L5 13h6l-1 8 8-10h-6l1-8z"/></symbol>
   <symbol id="i-monte" viewBox="0 0 24 24"><path d="M3 19l6-9 4 6 3-4 5 7H3zM16 7.5a1.5 1.5 0 1 0 0-.01"/></symbol>
+  <symbol id="l-claude" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" stroke="none" d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"/></symbol>
+  <symbol id="l-deepseek" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" stroke="none" d="M23.748 4.651c-.254-.124-.364.113-.512.233-.051.04-.094.09-.137.137-.372.397-.806.657-1.373.626-.829-.046-1.537.214-2.163.848-.133-.782-.575-1.248-1.247-1.548-.352-.155-.708-.311-.955-.65-.172-.24-.219-.509-.305-.774-.055-.16-.11-.323-.293-.35-.2-.031-.278.136-.356.276-.313.572-.434 1.202-.422 1.84.027 1.436.633 2.58 1.838 3.393.137.094.172.187.129.323-.082.28-.18.553-.266.833-.055.179-.137.218-.328.14a5.5 5.5 0 0 1-1.737-1.179c-.857-.828-1.631-1.743-2.597-2.46a12 12 0 0 0-.689-.47c-.985-.957.13-1.743.387-1.836.27-.098.094-.433-.778-.428-.872.003-1.67.295-2.687.685a3 3 0 0 1-.465.136 9.6 9.6 0 0 0-2.883-.101c-1.885.21-3.39 1.1-4.497 2.622C.082 8.776-.231 10.854.152 13.02c.403 2.284 1.568 4.175 3.36 5.653 1.857 1.533 3.997 2.284 6.438 2.14 1.482-.085 3.132-.284 4.994-1.86.47.234.962.328 1.78.398.629.058 1.235-.031 1.705-.129.735-.155.684-.836.418-.961-2.155-1.004-1.682-.595-2.112-.926 1.095-1.295 2.768-3.598 3.284-6.733.05-.346.115-.834.108-1.114-.004-.171.035-.238.23-.257a4.2 4.2 0 0 0 1.545-.475c1.397-.763 1.96-2.016 2.093-3.517.02-.23-.004-.467-.247-.588M11.58 18.168c-2.088-1.642-3.101-2.183-3.52-2.16-.39.024-.32.472-.234.763.09.288.207.487.371.74.114.167.192.416-.113.603-.673.416-1.842-.14-1.897-.168-1.361-.801-2.5-1.86-3.301-3.306-.775-1.393-1.225-2.888-1.299-4.482-.02-.385.094-.522.477-.592a4.7 4.7 0 0 1 1.53-.038c2.131.311 3.946 1.264 5.467 2.774.868.86 1.525 1.887 2.202 2.89.72 1.066 1.494 2.082 2.48 2.915.348.291.626.513.892.677-.802.09-2.14.109-3.055-.615zm1.001-6.44a.306.306 0 0 1 .415-.287.3.3 0 0 1 .113.074.3.3 0 0 1 .086.214c0 .17-.136.307-.308.307a.303.303 0 0 1-.306-.307m3.11 1.596c-.2.081-.4.151-.591.16a1.25 1.25 0 0 1-.798-.254c-.274-.23-.47-.358-.551-.758a1.7 1.7 0 0 1 .015-.588c.07-.327-.007-.537-.238-.727-.188-.156-.426-.199-.689-.199a.6.6 0 0 1-.254-.078.253.253 0 0 1-.114-.358 1 1 0 0 1 .192-.21c.356-.202.767-.136 1.146.016.352.144.618.408 1.001.782.392.451.462.576.685.915.176.264.336.536.446.848.066.194-.02.353-.25.45"/></symbol>
+  <symbol id="l-codex" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" stroke="none" d="M8.086.457a6.105 6.105 0 013.046-.415c1.333.153 2.521.72 3.564 1.7a.117.117 0 00.107.029c1.408-.346 2.762-.224 4.061.366l.063.03.154.076c1.357.703 2.33 1.77 2.918 3.198.278.679.418 1.388.421 2.126a5.655 5.655 0 01-.18 1.631.167.167 0 00.04.155 5.982 5.982 0 011.578 2.891c.385 1.901-.01 3.615-1.183 5.14l-.182.22a6.063 6.063 0 01-2.934 1.851.162.162 0 00-.108.102c-.255.736-.511 1.364-.987 1.992-1.199 1.582-2.962 2.462-4.948 2.451-1.583-.008-2.986-.587-4.21-1.736a.145.145 0 00-.14-.032c-.518.167-1.04.191-1.604.185a5.924 5.924 0 01-2.595-.622 6.058 6.058 0 01-2.146-1.781c-.203-.269-.404-.522-.551-.821a7.74 7.74 0 01-.495-1.283 6.11 6.11 0 01-.017-3.064.166.166 0 00.008-.074.115.115 0 00-.037-.064 5.958 5.958 0 01-1.38-2.202 5.196 5.196 0 01-.333-1.589 6.915 6.915 0 01.188-2.132c.45-1.484 1.309-2.648 2.577-3.493.282-.188.55-.334.802-.438.286-.12.573-.22.861-.304a.129.129 0 00.087-.087A6.016 6.016 0 015.635 2.31C6.315 1.464 7.132.846 8.086.457zm-.804 7.85a.848.848 0 00-1.473.842l1.694 2.965-1.688 2.848a.849.849 0 001.46.864l1.94-3.272a.849.849 0 00.007-.854l-1.94-3.393zm5.446 6.24a.849.849 0 000 1.695h4.848a.849.849 0 000-1.696h-4.848z"/></symbol>
+  <symbol id="i-enchufe" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0V8zM12 17v4"/></symbol>
+  <symbol id="i-nota" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></symbol>
+  <symbol id="i-agente" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9l3 3-3 3M12 15h5"/></symbol>
   <symbol id="i-gema" viewBox="0 0 24 24"><path d="M6 4h12l3 5-9 11L3 9l3-5zM3 9h18M9 4l-1 5 4 11 4-11-1-5"/></symbol>
   <symbol id="i-pasos" viewBox="0 0 24 24"><path d="M4 6h2M4 12h2M4 18h2M10 6h10M10 12h10M10 18h10"/></symbol>
   <symbol id="i-sonido" viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4H4zM16.5 9a4 4 0 0 1 0 6"/></symbol>
@@ -419,6 +451,8 @@ dialog.final::backdrop{background:rgba(20,26,70,.45)}
   <span class="hueco"></span>
   <a class="tono" href="/voz/">Voz en español</a>
   <a class="tono" href="/foto-viva/" title="Anima una foto en el navegador, para PCs básicas" style="text-decoration:none;color:var(--azul)"><svg class="i"><use href="#i-foto"/></svg><span>Foto viva</span></a>
+  <button type="button" class="tono" id="conectores-btn" title="OpenRouter y Lyria: prompts con IA y música" style="white-space:nowrap"><svg class="i"><use href="#i-enchufe"/></svg><span>Conectores</span></button>
+  <button type="button" class="tono" id="agente-btn" aria-label="Instalar en mi agente" title="Instalar en mi agente: Claude, DeepSeek o Codex" style="white-space:nowrap"><svg class="i"><use href="#i-agente"/></svg><span>Mi agente</span></button>
   <button type="button" class="tono" id="tono" aria-pressed="true" title="Sonidos al tocar"><svg class="i" viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4H4z"/><path class="ondas" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/></svg><span>Sonido</span></button>
   <span class="sello"><svg class="i"><use href="#i-cpu"/></svg>Todo se genera aquí, sin internet</span>
 </header>
@@ -443,6 +477,7 @@ dialog.final::backdrop{background:rgba(20,26,70,.45)}
       <span><b>Modo liviano · PC de 4 GB</b><small>Hace la mitad de los cuadros y rellena el resto. Usa unos 1,3 GB en vez de 2,3 GB y tarda un tercio menos.</small></span></label>
     <label><h2 style="margin-bottom:10px">¿Qué quieres ver?</h2>
       <textarea class="grande es" placeholder="Un cachorro corre por el jardín, visto de lado, con una cerca de madera al fondo." required></textarea></label>
+    <div class="ejemplos ej-video"></div>
     <div class="zona">
       <input type="file" accept="image/jpeg,image/png,image/webp" hidden>
       <button type="button" class="soltar"><svg class="i"><use href="#i-foto"/></svg><span><b>Usar una foto de referencia</b><small>Opcional. El video empezará desde tu foto. Arrástrala aquí o elige un archivo.</small></span></button>
@@ -474,6 +509,7 @@ dialog.final::backdrop{background:rgba(20,26,70,.45)}
       <button type="button" class="soltar"><svg class="i"><use href="#i-foto"/></svg><span><b>Foto de inicio</b><small>Opcional. La escena 1 empezará desde tu foto. Arrástrala aquí o elige un archivo.</small></span></button>
       <div class="puesta" hidden><img alt="Foto de inicio"><div><b>La escena 1 empieza desde esta foto</b><small>Con foto se usa el motor de calidad (H3).</small><button type="button" class="rojo quitar-foto"><svg class="i"><use href="#i-quitar"/></svg>Quitar la foto</button></div></div>
     </div>
+    <div class="ejemplos" id="e-ejemplos"></div>
     <ol class="esc-lista" id="e-lista"></ol>
     <button type="button" class="esc-mas" id="e-mas"><svg class="i"><use href="#i-mas"/></svg>Agregar escena</button>
     <div class="esc-resumen" id="e-resumen" role="status"></div>
@@ -508,6 +544,7 @@ dialog.final::backdrop{background:rgba(20,26,70,.45)}
         <h2><label for="g-es">Describe la escena</label></h2>
         <textarea id="g-es" class="grande es" placeholder="Un cachorro corre por el jardín, visto de lado, con una cerca de madera al fondo."></textarea>
         <p class="ayuda">Di qué se ve, qué se mueve y desde dónde lo mira la cámara. Una sola cosa en movimiento sale mejor.</p>
+        <div class="ejemplos ej-video"></div>
         <div class="zona">
       <input type="file" accept="image/jpeg,image/png,image/webp" hidden>
       <button type="button" class="soltar"><svg class="i"><use href="#i-foto"/></svg><span><b>Usar una foto de referencia</b><small>Opcional. El video empezará desde tu foto. Arrástrala aquí o elige un archivo.</small></span></button>
@@ -605,6 +642,73 @@ function segundos(motor,tam,dur,liv=S.liviano){if(motor==='paisajes')return dur>
   const [w,h]=TAM.wan[tam], f=liv?dur*8+1:dur*16+1, T=((f-1)/4+1)*(w/16)*(h/16);return 15+4*(0.00402*T+5.51e-7*T*T)+6.1*f*(w*h/1e6)}
 function medidas(){let [w,h]=TAM[S.motor][S.tam];if(S.ori==='h')[w,h]=[h,w];return [w,h]}
 
+// ---------- ejemplos con el inglés ya escrito para el modelo (sujeto, acción, lugar, cámara y luz; una sola cosa en
+// movimiento). Al usarlos no hace falta el traductor. «son» se agrega solo con H3, que genera sonido.
+const EJEMPLOS={
+  general:[
+    {t:'Gatito y ovillo',es:'Un gatito naranja juega con un ovillo de lana sobre una alfombra, de cerca.',en:'A fluffy orange kitten playing with a ball of yarn on a soft rug, close-up shot, warm afternoon light from a window, shallow depth of field.',son:'soft purring and yarn rustling'},
+    {t:'Colibrí',es:'Un colibrí vuela quieto frente a una flor roja, en cámara lenta.',en:'A hummingbird hovering in front of a red flower, wings blurred, slow motion, lush green garden background, bright morning sunlight, macro shot.',son:'fast wing buzzing and birdsong'},
+    {t:'Cachorro en el jardín',es:'Un cachorro corre por el pasto hacia la cámara, con una cerca de madera al fondo.',en:'A golden retriever puppy running across a green lawn toward the camera, tracking shot at ground level, sunny day, wooden fence in the background.',son:'playful barking and footsteps on grass'},
+    {t:'Café con vapor',es:'Sale vapor de una taza de café sobre una mesa de madera, de cerca.',en:'Steam rising from a cup of hot coffee on a wooden table, close-up, soft morning light, cozy cafe softly blurred in the background, slow camera push in.',son:'quiet cafe ambience and a spoon clinking'},
+    {t:'Calle con lluvia',es:'Una calle de noche con lluvia y luces de neón reflejadas en el piso mojado.',en:'Rainy city street at night, neon lights reflecting on wet pavement, people with umbrellas walking past, slow dolly forward, cinematic lighting.',son:'rain falling and distant traffic'},
+    {t:'Pan casero',es:'Unas manos amasan pan sobre una mesa con harina, de cerca.',en:"A baker's hands kneading bread dough on a floured wooden table, close-up, soft window light, flour dust floating in the air.",son:'soft thuds of dough on wood'},
+    {t:'Astronauta',es:'Un astronauta flota dentro de una nave y se ve la Tierra por la ventana.',en:'An astronaut floating slowly inside a space station, planet Earth visible through a large window, soft blue light, cinematic wide shot.',son:'gentle hum of machines'},
+    {t:'Barco de papel',es:'Un barquito de papel navega por un arroyo, en estilo acuarela.',en:'A small paper boat sailing down a gentle stream, watercolor animation style, soft pastel colors, slow ripples on the water.',son:'babbling water'}],
+  // probados con el motor Paisajes (05-12-2026, 2 s): redactados como las leyendas con que se entrenó MiniDance;
+  // cada uno lleva la semilla que mejor salió de tres
+  paisajes:[
+    {t:'Cascada',es:'Una cascada cae entre rocas con musgo hacia una poza clara.',en:'A waterfall cascading down mossy rocks into a clear pool.',s:2},
+    {t:'Olas al atardecer',es:'Olas que llegan a una playa de arena al atardecer.',en:'Ocean waves rolling onto a sandy beach at sunset.',s:1},
+    {t:'Montañas nevadas',es:'Cumbres nevadas vistas desde el aire, con cielo azul y algunos árboles.',en:'Aerial view of snowy mountain peaks under a clear blue sky, with patches of green trees scattered.',s:0},
+    {t:'Aurora boreal',es:'Una aurora boreal verde y azul sobre montañas oscuras, con estrellas.',en:'Aurora Borealis in green and blue over dark mountains, stars visible.',s:2},
+    {t:'Nubes en la sierra',es:'Nubes blancas en un cielo azul sobre montañas con bosque.',en:'Blue sky with fluffy white clouds above green tree-covered mountain range.',s:2},
+    {t:'Campo de trigo',es:'Un campo de trigo dorado que se mece bajo un cielo azul, con árboles al fondo.',en:'A field of golden wheat sways gently under a blue sky with scattered clouds, trees in the distance.',s:0},
+    {t:'Lago en otoño',es:'Un lago azul al pie de las montañas, con árboles amarillos de otoño.',en:'Mountain range in background, deep blue lake at foot, trees with vibrant yellow autumn leaves.',s:1},
+    {t:'Bosque de otoño',es:'Un bosque de otoño con hojas naranjas y un arroyo pequeño.',en:'Autumn forest with orange leaves and a small stream.',s:1},
+    {t:'Campos desde el aire',es:'Un río celeste entre campos verdes, visto desde el aire.',en:'Aerial view of winding light blue river through green fields, rows of trees on left side.',s:2},
+    {t:'Tormenta en el mar',es:'Nubes de tormenta sobre el mar al anochecer.',en:'Storm clouds over the ocean at dusk.',s:1}]};
+// historias para el modo Escenas: el mismo sujeto descrito igual en cada escena, así la continuidad se sostiene
+const HISTORIAS=[
+  {t:'Mañana de café',esc:[
+    ['Una taza vacía sobre una mesa de madera junto a la ventana.','An empty white ceramic cup on a wooden table by a window, soft morning light, close-up, calm and still.'],
+    ['Cae café caliente en la taza y sube el vapor.','Hot coffee being poured into the white ceramic cup on the wooden table, steam rising, close-up, soft morning light.'],
+    ['Una mano toma la taza y la levanta.','A hand picks up the steaming white ceramic cup from the wooden table and lifts it slowly, close-up, soft morning light.']]},
+  {t:'El gatito curioso',esc:[
+    ['Un gatito naranja duerme en un sofá.','A fluffy orange kitten sleeping curled up on a beige sofa, soft afternoon light, medium close-up.'],
+    ['El gatito se despierta, se estira y bosteza.','The fluffy orange kitten wakes up on the beige sofa, stretches and yawns, soft afternoon light, medium close-up.'],
+    ['El gatito salta del sofá y corre hacia un ovillo de lana.','The fluffy orange kitten jumps off the beige sofa and runs toward a red ball of yarn on the floor, soft afternoon light.']]},
+  {t:'Viaje en velero',esc:[
+    ['Un velero blanco sale del puerto al amanecer.','A small white sailboat leaving a quiet harbor at sunrise, calm water, golden light, wide shot.'],
+    ['El velero navega en mar abierto con olas suaves.','The small white sailboat sailing on the open sea, gentle waves, bright blue sky, wide shot from the side.'],
+    ['El velero llega a una playa con palmeras al atardecer.','The small white sailboat arriving at a sandy beach with palm trees at sunset, warm orange light, wide shot.']]},
+  {t:'La semilla que crece',esc:[
+    ['Una semilla en la tierra empieza a abrirse.','Time-lapse of a seed in dark soil cracking open, macro close-up, soft studio light.'],
+    ['Sale un brote verde de la tierra.','Time-lapse of a small green sprout rising out of dark soil, macro close-up, soft studio light.'],
+    ['La planta crece y abre sus hojas.','Time-lapse of a young green plant growing and unfolding its leaves in dark soil, close-up, soft studio light.']]}];
+function pintarEjemplos(){const l=EJEMPLOS[S.motor==='paisajes'?'paisajes':'general'], clave=S.motor==='paisajes'?'p':'g';
+  $$('.ej-video').forEach(c=>{if(c.dataset.de===clave)return;c.dataset.de=clave;
+    c.innerHTML=`<span>${ic('chispa')}Ideas:</span>`+l.map((x,i)=>`<button type="button" data-i="${i}" title="${esc(x.es)}">${esc(x.t)}</button>`).join('')
+      +`<button type="button" class="ej-ia" title="OpenRouter escribe el inglés optimizado para este motor" hidden>${ic('chispa')}Escribir el inglés con IA</button>`;
+    c.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>usarEjemplo(l[+b.dataset.i]));
+    c.querySelector('.ej-ia').onclick=e=>mejorarIA(e.currentTarget)});
+  $$('.ej-ia').forEach(b=>b.hidden=!CAP.openrouter);
+  const e=$('#e-ejemplos');if(e&&!e.dataset.de){e.dataset.de='1';
+    e.innerHTML=`<span>${ic('chispa')}Historias de ejemplo:</span>`+HISTORIAS.map((h,i)=>`<button type="button" data-i="${i}" title="${esc(h.esc.map(x=>x[0]).join(' → '))}">${esc(h.t)}</button>`).join('');
+    e.querySelectorAll('button').forEach(b=>b.onclick=()=>usarHistoria(HISTORIAS[+b.dataset.i]))}}
+async function mejorarIA(b){if(!S.es.trim()){brindis('Primero describe la escena');return}
+  b.disabled=true;const t=b.innerHTML;b.textContent='Escribiendo…';
+  let r;try{r=await (await fetch('/api/prompt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({es:S.es,motor:S.motor})})).json()}catch(e){r={error:'No pude hablar con el estudio.'}}
+  b.disabled=false;b.innerHTML=t;
+  if(r.error){brindis(r.error);return}
+  S.en=r.en;S.traducido=S.es.trim();S.enTocado=true;S.faltan=[];S.ejSem=null;$('#g-en').value=S.en;pintarForm();
+  brindis('Inglés listo: '+(r.en.length>70?r.en.slice(0,70)+'…':r.en))}
+function usarEjemplo(x){S.es=x.es;S.en=x.en+(S.motor==='h3'&&x.son?` With the sound of ${x.son}.`:'');
+  S.traducido=x.es;S.enTocado=true;S.faltan=[];$('#g-en').value=S.en;
+  S.ejSem=x.s!=null?{es:x.es,s:x.s}:null;if(x.s!=null){S.semilla=x.s;$('#semilla').value=x.s}pintarForm();brindis('Ejemplo listo. Puedes cambiarlo')}
+function usarHistoria(h){const d=DURS[motorE()].includes(2)?2:DURS[motorE()][0];
+  E.items=E.items.filter(it=>it.id||it.es.trim()).concat(h.esc.map(([es,en])=>({k:kid(),es,en,dur:d})));guardarE();pintarEscenas();
+  brindis(`Historia «${h.t}» lista. Revísala y crea las escenas`)}
+
 function pintarForm(){
   if(S.foto)S.motor='h3';
   if(S.motor==='paisajes'&&S.dur!==4)S.dur=2;else if(S.motor==='wan'&&S.dur>3)S.dur=3;
@@ -621,6 +725,7 @@ function pintarForm(){
   $$('textarea.es').forEach(a=>a.placeholder=S.foto?'Di qué se mueve en la foto: parpadea despacio y mueve la cola.':pais?'Olas que llegan a una playa de arena al atardecer, con nubes que pasan despacio.':'Un cachorro corre por el jardín, visto de lado, con una cerca de madera al fondo.');
   $$('textarea.es').forEach(t=>{if(t.value!==S.es)t.value=S.es});
   $('#t-chico').textContent=TAM[S.motor].chico.join(' × '); $('#t-grande').textContent=TAM[S.motor].grande.join(' × ');
+  pintarEjemplos();
   $$('input.liviano').forEach(i=>i.checked=S.liviano);
   $$('#expres .liviano-sw, #guiado .liviano-sw').forEach(l=>l.hidden=S.motor!=='wan');
   $('#x-resumen').textContent=`Saldrá ${pais?'cuadrado, de 768 × 768,':`chico, ${S.foto&&S.ori==='h'?'horizontal':'vertical'}`} y de 2 segundos${S.motor==='h3'?', con sonido':''}${S.motor==='wan'&&S.liviano?', en modo liviano':''}${S.foto?', desde tu foto':''}. Tarda ${mins(segundos(S.motor,'chico',2))}.`;
@@ -680,7 +785,8 @@ $('#expres').addEventListener('submit',async e=>{e.preventDefault();const b=$('#
   if(!S.es.trim())return; b.disabled=true; n.hidden=true;
   const ok=S.enTocado&&S.traducido===S.es.trim()?true:await traducir();
   if(!ok){b.disabled=false;nota(n,'mal','ojo','El traductor no respondió. Abre Docker o usa «Paso a paso» para escribir el inglés.');return}
-  const err=await encolar('chico',S.foto?S.ori:'v',2,Math.floor(Math.random()*1e6)); b.disabled=false;
+  const sem=S.ejSem&&S.ejSem.es===S.es.trim()?S.ejSem.s:Math.floor(Math.random()*1e6);   // los ejemplos probados traen su semilla
+  const err=await encolar('chico',S.foto?S.ori:'v',2,sem); b.disabled=false;
   if(err){nota(n,'mal','ojo',esc(err));return}
   if(S.faltan.length)nota(n,'ojo','ojo',`El traductor no conoció <b>${S.faltan.map(esc).join(', ')}</b>. Si el video sale raro, corrige el inglés en «Paso a paso».`);
   if(G)G.fromTo(b,{scale:.96},{scale:1,duration:.5,ease:'elastic.out(1,.5)'})});
@@ -822,7 +928,8 @@ function listos(l){return `<section class="seccion"><h2>${ic('peli')}Videos list
       <a href="/exportar/${esc(r.nombre)}?f=grande">Grande${h3?'':' y fluido'}<small>El doble de tamaño${h3?'':', 32 cuadros por segundo'}. Tarda un momento.</small></a>
       ${h3?`<a href="/exportar/${esc(r.nombre)}?f=mudo">Sin sonido<small>El mismo video, sin el audio</small></a>`:''}
       <a href="/exportar/${esc(r.nombre)}?f=gif">GIF animado<small>Liviano, para chats y páginas</small></a>
-      <a href="#" onclick="abrirFinal(${i});return false">Video final<small>HD, Full HD o 4K, con tu logo y «Generado con IA»</small></a></div></details>`:'';
+      <a href="#" onclick="abrirFinal(${i});return false">Video final<small>HD, Full HD o 4K, con tu logo y «Generado con IA»</small></a>
+      <a href="#" onclick="abrirMusica(${i});return false">Música con Lyria<small>Compone música a la medida del video (OpenRouter, con costo)</small></a></div></details>`:'';
   return `<article class="video ${ancho?'ancho':''}" data-id="${r.id}">${cuerpo}<div class="texto"><p>${titulo(r)}</p>${etqs({...r.params,motor:r.motor,foto:r.foto},extra)}
     <div class="acciones">${exp}${r.video?`<button class="alinea" onclick="aLinea(${i},this)">${ic('mas')}A la línea</button>`:''}${r.prompt_es?`<button onclick="reusar(${i})">${ic('otra')}Usar el texto</button>`:''}<button class="rojo" onclick="borrar('${r.id}')">${ic('quitar')}Borrar</button></div></div></article>`}).join('')}</div>${papelera()}</section>`}
 function papelera(){return pap&&pap.n?`<p class="papelera">${ic('quitar')}<span>En la papelera hay ${pap.n} ${pap.n===1?'video':'videos'}, ${String(pap.mb).replace('.',',')} MB.</span><button class="texto" onclick="vaciar()">Vaciar la papelera</button></p>`:''}
@@ -1169,7 +1276,7 @@ function pintarEscenas(){const ol=$('#e-lista');if(!ol)return;
         <div class="abajo"><span class="estado" data-estado="${it.k}"></span><fieldset class="chips"><legend hidden>Duración</legend>${durs}</fieldset></div>
       </div>
       ${edita?`<button type="button" class="quitar" data-quitar="${it.k}" aria-label="Quitar la escena ${n+1}">${ic('x')}</button>`:''}</li>`}).join('');
-  ol.querySelectorAll('textarea').forEach(a=>{a.oninput=()=>{const it=E.items.find(i=>i.k===a.dataset.k);it.es=a.value;it.sucio=!!it.id;guardarE();resumenE()};
+  ol.querySelectorAll('textarea').forEach(a=>{a.oninput=()=>{const it=E.items.find(i=>i.k===a.dataset.k);it.es=a.value;delete it.en;it.sucio=!!it.id;guardarE();resumenE()};
     a.onblur=async()=>{const it=E.items.find(i=>i.k===a.dataset.k);if(!it.id||!it.sucio)return;it.sucio=false;
       const r=await (await fetch(`/api/cola/${it.id}/texto`,{method:'POST',body:JSON.stringify({es:it.es})})).json();
       brindis(r.error||`Escena ${E.items.indexOf(it)+1} actualizada`)}});
@@ -1230,7 +1337,7 @@ $('#escenas').addEventListener('submit',async e=>{e.preventDefault();
   const b=$('#e-crear');b.disabled=true;b.querySelector('span').textContent='Traduciendo y poniendo en la cola…';
   let r;try{r=await (await fetch('/api/escenas',{method:'POST',body:JSON.stringify({motor:m,ancho:W,alto:H,continuidad:E.seguir,
     liviano:S.liviano&&m==='wan',foto:!env.length&&S.foto?S.foto.foto:null,sigue_de:E.seguir&&ultimo?ultimo.id:null,serie:E.serie,linea:env.length?'agregar':E.linea,
-    escenas:borr.map(it=>({es:it.es.trim(),dur:it.dur}))})})).json()}catch(err){r={error:'No pude hablar con el estudio.'}}
+    escenas:borr.map(it=>({es:it.es.trim(),en:it.en||'',dur:it.dur}))})})).json()}catch(err){r={error:'No pude hablar con el estudio.'}}
   b.disabled=false;
   if(r.error){brindis(r.error);resumenE();return}
   E.serie=r.serie;borr.forEach((it,i)=>{it.id=r.trabajos[i].id;it.motor=m});guardarE();
@@ -1270,6 +1377,77 @@ function aplicarCapacidades(c){aplicarCapacidades.hecho=true;Object.assign(CAP,c
   if(!c.traductor){const n=document.createElement('p');n.className='aviso ojo';
     n.innerHTML=ic('ojo')+'<span>El traductor no está instalado (necesita Docker Desktop). Escribe la escena en inglés en «Paso a paso», etapa 3.</span>';
     $('#panel').insertBefore(n,$('#panel').children[1])}}
+
+// ---------- instalar la skill jm-videogen en el agente de IA de la persona (Claude, DeepSeek o Codex)
+const AGENTES=[['claude','Claude','#D97757','Lista. En Claude Code escribe /jm-videogen o pídele algo del estudio.'],
+  ['deepseek','DeepSeek','#4D6BFE','Lista. DeepSeek (dsh) la lee de ~/.dsh/skills.'],
+  ['codex','Codex','currentColor','Lista. Codex la lee de ~/.codex/skills; reinícialo si estaba abierto.']];
+function abrirAgentes(){$('dialog.agente')?.remove();
+  const d=document.createElement('dialog');d.className='agente';
+  d.innerHTML=`<div class="cuerpo"><div><h2>Instalar en mi agente</h2><p class="sub">Copia la skill <b>jm-videogen</b> a tu agente de IA. Así sabrá actualizar este estudio, ver qué puede hacer tu computadora y agregarle funciones nuevas.</p></div>
+    ${AGENTES.map(([id,n,c])=>`<div class="op" data-ag="${id}"><span class="logo" style="color:${c}"><svg aria-hidden="true"><use href="#l-${id}"/></svg></span><div><b>${n}</b><small class="est">Revisando…</small></div><button type="button" class="inst">Instalar</button></div>`).join('')}</div>
+    <div class="pie"><button type="button" class="cancelar">Cerrar</button></div>`;
+  document.body.appendChild(d);d.showModal();
+  d.addEventListener('close',()=>d.remove());
+  d.querySelector('.cancelar').onclick=()=>d.close();
+  d.querySelectorAll('.inst').forEach(b=>b.onclick=()=>instalarAgente(d,b.closest('.op').dataset.ag));
+  pintarAgentes(d)}
+async function pintarAgentes(d){let est;try{est=await (await fetch('/api/agentes')).json()}catch(e){est={error:'No pude hablar con el estudio.'}}
+  AGENTES.forEach(([id,n,c,uso])=>{const op=d.querySelector(`[data-ag=${id}]`), s=est[id], b=op.querySelector('.inst'), t=op.querySelector('.est');
+    if(!s){t.textContent=est.error||'Sin datos.';b.disabled=true;return}
+    op.classList.toggle('ok',s.al_dia);b.disabled=s.al_dia;
+    b.innerHTML=s.al_dia?`${ic('ok')}Instalada`:s.instalada?'Actualizar':'Instalar';
+    t.textContent=s.al_dia?uso:s.instalada?'Hay una versión nueva de la skill.':s.presente?'Encontré '+n+' en esta computadora.':'No encuentro '+n+' aquí; igual se puede dejar lista.'})}
+async function instalarAgente(d,id){const b=d.querySelector(`[data-ag=${id}] .inst`), n=AGENTES.find(a=>a[0]===id)[1];b.disabled=true;b.textContent='Instalando…';
+  let r;try{r=await (await fetch('/api/agentes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({agente:id})})).json()}catch(e){r={error:'No pude hablar con el estudio.'}}
+  brindis(r.error?`No se pudo instalar en ${n}: ${r.error}`:`Skill instalada en ${n}`);
+  pintarAgentes(d)}
+$('#agente-btn').onclick=abrirAgentes;
+
+// ---------- conectores: OpenRouter (prompts) y Lyria (música). La llave se escribe aquí y nunca vuelve a mostrarse.
+function dialogo(html){$('dialog.agente')?.remove();const d=document.createElement('dialog');d.className='agente';d.innerHTML=html;
+  document.body.appendChild(d);d.showModal();d.addEventListener('close',()=>{clearInterval(d.t);d.remove()});
+  d.querySelector('.cancelar').onclick=()=>d.close();return d}
+async function abrirConectores(){const d=dialogo(`<div class="cuerpo"><div><h2>Conectores</h2><p class="sub">Opcionales y con internet. Todo lo demás del estudio sigue funcionando sin ellos.</p></div>
+    <div class="op"><span class="logo"><svg class="i" style="width:26px;height:26px"><use href="#i-enchufe"/></svg></span><div><b>OpenRouter</b><small class="est">Revisando…</small></div><span></span></div>
+    <div class="campo"><b><label for="c-llave">Llave de OpenRouter</label></b>
+      <div class="fila2"><input type="password" id="c-llave" autocomplete="off" spellcheck="false" placeholder="sk-or-…" style="flex:1;min-width:220px">
+      <button type="button" class="guardar">Guardar</button><button type="button" class="rojo quitar" hidden>Quitar</button></div>
+      <p class="nota">Se guarda solo en esta computadora (archivo .env del estudio) y no se vuelve a mostrar.</p></div>
+    <p class="nota">${ic('chispa')} <b>Escribir el inglés con IA</b>: aparece junto a las ideas. Modelo <span class="m"></span>; cuesta una fracción de centavo.</p>
+    <p class="nota">${ic('nota')} <b>Música con Lyria</b>: en Exportar de cada video. Clip ~US$ 0,04; Pro ~US$ 0,08.</p></div>
+    <div class="pie"><button type="button" class="cancelar">Cerrar</button></div>`);
+  const pintar=c=>{d.querySelector('.est').textContent=c.openrouter?`Conectado (llave en ${c.desde}).`:'Sin llave.';
+    d.querySelector('.op').classList.toggle('ok',c.openrouter);d.querySelector('.quitar').hidden=!c.openrouter||c.desde!=='.env del estudio';
+    d.querySelector('.m').textContent=c.modelo_texto;CAP.openrouter=c.openrouter;pintarForm()};
+  const enviar=async cuerpo=>{let r;try{r=await (await fetch('/api/conectores',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cuerpo)})).json()}catch(e){r={error:'No pude hablar con el estudio.'}}
+    if(r.error){brindis(r.error);return}d.querySelector('#c-llave').value='';pintar(r);brindis(r.openrouter?'Llave guardada':'Llave quitada')};
+  d.querySelector('.guardar').onclick=()=>{const k=d.querySelector('#c-llave').value.trim();if(k)enviar({llave:k})};
+  d.querySelector('.quitar').onclick=()=>enviar({borrar:true});
+  try{pintar(await (await fetch('/api/conectores')).json())}catch(e){d.querySelector('.est').textContent='No pude hablar con el estudio.'}}
+$('#conectores-btn').onclick=abrirConectores;
+
+function abrirMusica(i){const r=fin[i];if(!r||!r.video)return;const h3=r.motor==='h3';
+  const ch=(n,v,l,on)=>`<label class="chip"><input type="radio" name="${n}" value="${v}" ${on?'checked':''}><span>${l}</span></label>`;
+  const d=dialogo(`<div class="cuerpo"><div><h2>Música con Lyria</h2><p class="sub">Lyria 3 compone una pieza instrumental del largo del video y el estudio la pone en el MP4. Necesita la llave de OpenRouter.</p></div>
+    <div class="campo"><b><label for="m-estilo">¿Cómo es la música?</label></b><textarea id="m-estilo" placeholder="Piano suave y alegre, con cuerdas ligeras."></textarea></div>
+    <div class="campo"><b>Calidad</b><fieldset class="chips"><legend hidden>Calidad</legend>${ch('m-mod','clip','Clip · ~US$ 0,04',true)}${ch('m-mod','pro','Pro · ~US$ 0,08',false)}</fieldset></div>
+    ${h3?`<div class="campo"><b>El sonido del video</b><fieldset class="chips"><legend hidden>Sonido</legend>${ch('m-mez','encima','Música bajo el sonido',true)}${ch('m-mez','sola','Solo música',false)}</fieldset></div>`:''}
+    <div class="barra" hidden><i></i></div><p class="nota estado" role="status"></p><div class="res"></div></div>
+    <div class="pie"><button type="button" class="cancelar">Cerrar</button><button type="button" class="armar" style="background:var(--tinta);color:var(--fondo);border-color:var(--tinta)">${ic('nota')}Componer y poner</button></div>`);
+  if(!CAP.openrouter)d.querySelector('.estado').innerHTML='Falta la llave: ábrela en <b>Conectores</b>, arriba.';
+  d.querySelector('.armar').onclick=async()=>{const b=d.querySelector('.armar'), est=d.querySelector('.estado'), barra=d.querySelector('.barra');
+    const v=n=>(d.querySelector(`input[name=${n}]:checked`)||{}).value;b.disabled=true;est.className='nota estado';
+    let x;try{x=await (await fetch('/api/musica',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nombre:r.nombre,estilo:d.querySelector('#m-estilo').value,modelo:v('m-mod'),mezcla:v('m-mez')||'sola'})})).json()}catch(e){x={error:'No pude hablar con el estudio.'}}
+    if(x.error){est.textContent=x.error;est.classList.add('mal');b.disabled=false;return}
+    barra.hidden=false;est.textContent='Lyria está componiendo (unos 15 a 40 s)…';
+    d.t=setInterval(async()=>{let s;try{s=await (await fetch('/api/final/'+x.id)).json()}catch(e){return}
+      barra.querySelector('i').style.width=Math.round((s.progreso||0)*100)+'%';
+      if(s.fase==='mezclando')est.textContent='Poniendo la música en el video…';
+      if(s.fase==='error'){clearInterval(d.t);barra.hidden=true;est.textContent='No se pudo: '+(s.error||'error desconocido');est.classList.add('mal');b.disabled=false}
+      if(s.fase==='listo'){clearInterval(d.t);barra.hidden=true;b.disabled=false;est.classList.add('ok');
+        est.textContent=`Listo, ${s.mb} MB`+(s.costo!=null?`, costó US$ ${Number(s.costo).toFixed(3)}`:'')+'.';
+        d.querySelector('.res').innerHTML=`<video src="${s.url}?ver=1" controls playsinline></video><p class="fila2" style="margin-top:8px"><a href="${s.url}" style="display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:99px;background:var(--azul);color:#fff">${ic('exp')}Descargar</a></p>`}},1500)}}
 
 // ---------- video final: HD, Full HD o 4K con logo y «Generado con IA»
 // El navegador dibuja la capa en un PNG transparente del tamaño final y el estudio la pone encima con ffmpeg.

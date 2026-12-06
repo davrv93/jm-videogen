@@ -27,6 +27,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from voz.estudio import EstudioVoz
+import conectores
 
 # ffmpeg y docker viven en Homebrew; si el servidor arranca desde un entorno recortado no los encuentra
 RAIZ = Path(__file__).resolve().parent
@@ -56,11 +57,25 @@ def capacidades() -> dict:
             capacidades.docker = False
     return {"h3": (py_h3.exists() and not ES_WIN) or h3sd_listo(), "h3_foto": h3_foto_posible(), "wan": SDCLI.exists(),
             "traductor": capacidades.docker or bool(traductor_local()), "sistema": "windows" if ES_WIN else sys.platform,
-            "h3_maxima": h3_maxima_posible(), "escalador": escalador_listo(), "paisajes": paisajes_listo()}
+            "h3_maxima": h3_maxima_posible(), "escalador": escalador_listo(), "paisajes": paisajes_listo(),
+            "openrouter": conectores.estado()["openrouter"]}
 
 
 # Motor «Paisajes» (paisajes/motor.py): MiniDance 120M en procesador, ~20 s y < 1,3 GiB. Solo paisajes y naturaleza.
 PAIS_PY = RAIZ / "paisajes" / ".venv" / ("Scripts/python.exe" if ES_WIN else "bin/python")
+
+
+# «Instalar en mi agente»: copia la skill jm-videogen a Claude (~/.claude), DeepSeek (~/.dsh) o Codex (~/.codex)
+JMVG = RAIZ / ".claude" / "skills" / "jm-videogen" / "scripts" / "jmvg.py"
+
+
+def skill_agente(*orden: str) -> dict:
+    try:
+        r = subprocess.run([sys.executable, str(JMVG), *orden], capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=60)
+        return json.loads(r.stdout) if r.stdout.strip() else {"error": (r.stderr or "sin respuesta").strip()[-300:]}
+    except (OSError, ValueError, subprocess.TimeoutExpired) as e:
+        return {"error": str(e)[:300]}
 
 
 def paisajes_listo() -> bool:
@@ -917,6 +932,70 @@ def _hacer_final(tid: str, nombre: str, salida: str, png: bytes | None):
             f.unlink(missing_ok=True)
 
 
+def _medir(src: Path) -> tuple[float, bool]:
+    """(segundos, tiene sonido) leyendo la cabecera que imprime ffmpeg (ffprobe no siempre viene en Windows)."""
+    err = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(src)], capture_output=True, text=True,
+                         encoding="utf-8", errors="replace").stderr
+    m = re.search(r"Duration: (\d+):(\d+):([\d.]+)", err)
+    seg = int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3)) if m else 0.0
+    return seg, bool(re.search(r"Stream #\S+.*: Audio:", err))
+
+
+def _hacer_musica(tid: str, nombre: str, estilo: str, modelo: str, mezcla: str):
+    """Lyria por OpenRouter compone la música y ffmpeg la pone en el video (bajo el sonido de H3 o sola)."""
+    est = FINALES[tid]
+    try:
+        src = mp4(nombre)
+        seg, con_sonido = _medir(src)
+        est.update(fase="componiendo", detalle=f"Lyria {modelo}", progreso=0.1)
+        mp3, texto, costo = conectores.componer(estilo, seg, modelo)
+        d = SAL / "musica"
+        d.mkdir(exist_ok=True)
+        pista = d / f"{nombre}_{tid}.mp3"
+        pista.write_bytes(mp3)
+        (d / f"{nombre}_{tid}.json").write_text(json.dumps({"estilo": estilo, "modelo": conectores.LYRIA.get(modelo),
+                                                            "costo": costo, "texto": texto}, ensure_ascii=False))
+        est.update(fase="mezclando", progreso=0.85, costo=costo)
+        (SAL / "export").mkdir(exist_ok=True)
+        out = SAL / "export" / f"{nombre}_musica.mp4"
+        juntos = con_sonido and mezcla == "encima"
+        fin = max(0.0, seg - 0.8)
+        musica = f"[1:a]atrim=0:{seg:.3f},asetpts=PTS-STARTPTS,afade=t=out:st={fin:.3f}:d=0.8,volume={0.35 if juntos else 1}[m]"
+        filtro = musica + (";[0:a][m]amix=inputs=2:duration=first:normalize=0[a]" if juntos else ";[m]anull[a]")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-i", str(pista), "-filter_complex", filtro,
+                        "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+                        "-movflags", "+faststart", str(out)], check=True, capture_output=True)
+        est.update(fase="listo", progreso=1.0, archivo=out.name, url=f"/final/{out.name}",
+                   mb=round(out.stat().st_size / 2**20, 1))
+    except conectores.ErrorConector as e:
+        est.update(fase="error", error=str(e))
+    except (subprocess.CalledProcessError, OSError, ValueError) as e:
+        err = getattr(e, "stderr", b"") or b""
+        est.update(fase="error", error=(err.decode(errors="replace")[-300:] if err else str(e)[:300]))
+    finally:
+        est["fin"] = time.time()
+
+
+def crear_musica(d: dict) -> dict:
+    nombre, estilo = str(d.get("nombre", "")), str(d.get("estilo", "")).strip()
+    modelo = d.get("modelo") if d.get("modelo") in conectores.LYRIA else "clip"
+    mezcla = d.get("mezcla") if d.get("mezcla") in ("encima", "sola") else "encima"
+    if not re.fullmatch(r"[\w.\-]+", nombre) or not mp4(nombre):
+        return {"error": "No encuentro ese video."}
+    if not estilo:
+        return {"error": "Describe la música (por ejemplo: piano suave y alegre)."}
+    if not conectores.llave():
+        return {"error": "Falta la llave de OpenRouter: ponla en Conectores."}
+    with candado_final:
+        if any(f["fase"] not in ("listo", "error") for f in FINALES.values()):
+            return {"error": "Ya hay un video final o una música armándose. Espera a que termine."}
+        tid = f"f{int(time.time() * 1000) % 10**10}"
+        FINALES[tid] = {"id": tid, "nombre": nombre, "tipo": "musica", "fase": "empezando", "progreso": 0.0,
+                        "inicio": time.time()}
+    threading.Thread(target=_hacer_musica, args=(tid, nombre, estilo, modelo, mezcla), daemon=True).start()
+    return {"ok": True, "id": tid}
+
+
 def crear_final(d: dict) -> dict:
     nombre, salida = str(d.get("nombre", "")), str(d.get("salida", ""))
     if not re.fullmatch(r"[\w.\-]+", nombre) or salida not in SALIDAS_FINAL:
@@ -1126,10 +1205,13 @@ def crear_escenas(d: dict) -> dict:
             return {"error": f"La escena {n} está vacía."}
         if dur not in MOTORES[motor]["cuadros"]:
             return {"error": f"La escena {n} tiene una duración que ese motor no hace."}
-        tr = traducir(es)
-        if tr.get("error"):
-            return {"error": "El traductor no respondió. Abre Docker e inténtalo de nuevo."}
-        listas.append((es, tr["en"], dur))
+        en = str((e or {}).get("en") or "").replace("<", "").replace(">", "").strip()[:1500]
+        if not en:   # los ejemplos ya traen su inglés optimizado: no pasan por el traductor
+            tr = traducir(es)
+            if tr.get("error"):
+                return {"error": "El traductor no respondió. Abre Docker e inténtalo de nuevo."}
+            en = tr["en"]
+        listas.append((es, en, dur))
     foto = str(d.get("foto") or "") or None
     if foto and (motor != "h3" or not re.fullmatch(r"[0-9a-f]{14}\.(jpg|png|webp)", foto) or not (REF / foto).exists()):
         return {"error": "La foto de inicio solo funciona con el motor de calidad (H3)."}
@@ -1346,6 +1428,10 @@ class H(BaseHTTPRequestHandler):
             estilos = re.search(r"<style>.*?</style>", (RAIZ / "ui.html").read_text(), re.S).group(0)
             pagina_voz = (RAIZ / "voz" / "ui.html").read_text().replace("<!--ESTILOS-->", estilos)
             return self.enviar(pagina_voz.encode(), "text/html; charset=utf-8")
+        if ruta == "/api/agentes":
+            return self.enviar(skill_agente("estado-skill"))
+        if ruta == "/api/conectores":
+            return self.enviar(conectores.estado())
         if ruta == "/api/voz/estado":
             return self.enviar(estudio_voz.estado())
         if ruta == "/api/voz/videos":
@@ -1501,6 +1587,26 @@ class H(BaseHTTPRequestHandler):
         m = re.fullmatch(r"/api/cola/(c\d+)/texto", self.path)
         if m:
             r = cambiar_texto(m.group(1), str(d.get("es", "")))
+            return self.enviar(r, codigo=400 if "error" in r else 200)
+        if self.path == "/api/conectores":   # la llave entra aquí y nunca vuelve a salir
+            try:
+                conectores.guardar_llave(None if (d or {}).get("borrar") else str((d or {}).get("llave", "")))
+            except conectores.ErrorConector as e:
+                return self.enviar({"error": str(e)}, codigo=400)
+            return self.enviar(conectores.estado())
+        if self.path == "/api/prompt":
+            try:
+                return self.enviar(conectores.mejorar_prompt(str((d or {}).get("es", "")), str((d or {}).get("motor", "wan"))))
+            except conectores.ErrorConector as e:
+                return self.enviar({"error": str(e)}, codigo=400)
+        if self.path == "/api/musica":
+            r = crear_musica(d if isinstance(d, dict) else {})
+            return self.enviar(r, codigo=400 if "error" in r else 200)
+        if self.path == "/api/agentes":
+            ag = (d or {}).get("agente") if isinstance(d, dict) else None
+            if ag not in ("claude", "deepseek", "codex"):
+                return self.enviar({"error": "Elige Claude, DeepSeek o Codex."}, codigo=400)
+            r = skill_agente("instalar-skill", "--agente", ag)
             return self.enviar(r, codigo=400 if "error" in r else 200)
         if self.path == "/api/final":
             r = crear_final(d if isinstance(d, dict) else {})

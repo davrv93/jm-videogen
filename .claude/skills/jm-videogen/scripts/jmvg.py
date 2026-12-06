@@ -8,7 +8,19 @@ correrlas dos veces deja el mismo resultado y no pisan trabajo local.
     python jmvg.py config     [--dir D]   lee la configuración de ESTE equipo y la guarda en config-equipo.json
     python jmvg.py mapa       [--dir D]   dónde se engancha una función nueva (líneas leídas del código actual)
     python jmvg.py verificar  [--dir D]   compila el Python, revisa el JS de las páginas y que la skill esté al día
-    python jmvg.py instalar-skill         copia la skill a ~/.claude, ~/.codex y ~/.dsh (solo donde existan)
+    python jmvg.py instalar-skill [--agente claude|deepseek|codex]   copia la skill a ~/.claude, ~/.dsh o ~/.codex
+    python jmvg.py estado-skill           en qué agentes está instalada y si está al día
+
+Conducir el estudio (habla con su API en http://127.0.0.1:8794; JMVG_URL para otro puerto):
+    python jmvg.py abrir                  arranca el estudio si no está corriendo
+    python jmvg.py estudio                qué se genera, qué espera, últimos videos y capacidades
+    python jmvg.py prompt "texto" --motor wan|h3|paisajes      inglés optimizado con OpenRouter (con costo)
+    python jmvg.py crear --es "texto" [--en "..."|--ia] [--motor wan] [--dur 2] [--tam chico] [--ori v] [--esperar]
+    python jmvg.py esperar c012           hasta que el video termine (listo, error o detenido)
+    python jmvg.py musica c012 --estilo "piano suave" [--modelo clip|pro] [--mezcla encima|sola]   Lyria (con costo)
+    python jmvg.py final c012 --salida hd|fhd|4k                 agranda sin logo
+    python jmvg.py conectores             si OpenRouter tiene llave (la llave la pone la persona en la interfaz)
+    python jmvg.py detener                detiene el trabajo de la cola en curso
 """
 from __future__ import annotations
 
@@ -22,6 +34,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -206,7 +220,7 @@ def mapa(a):
 def verificar(a):
     d = buscar_repo(a.dir)
     fallas, notas = [], []
-    pys = [d / "visor.py", *sorted((d / "instalador").glob("*.py")), *sorted((d / "paisajes").glob("*.py")),
+    pys = [*sorted(d.glob("*.py")), *sorted((d / "instalador").glob("*.py")), *sorted((d / "paisajes").glob("*.py")),
            *sorted((d / "motores").glob("*.py")), *sorted((d / "voz").glob("*.py")), Path(__file__)]
     for p in pys:
         try:   # compile() y no py_compile: no escribe .pyc en ningún lado
@@ -239,9 +253,15 @@ def verificar(a):
 
 # ------------------------------------------------------------------ instalar-skill
 
+AGENTES = {"claude": ".claude", "deepseek": ".dsh", "codex": ".codex"}   # agente → carpeta en el inicio del usuario
+
+
+def destino(agente: str) -> Path:
+    return Path.home() / AGENTES[agente] / "skills" / "jm-videogen"
+
+
 def destinos() -> list[Path]:
-    h = Path.home()
-    return [h / base / "skills" / "jm-videogen" for base in (".claude", ".codex", ".dsh") if (h / base).is_dir()]
+    return [destino(a) for a, base in AGENTES.items() if (Path.home() / base).is_dir()]
 
 
 def iguales(x: Path, y: Path) -> bool:
@@ -251,17 +271,170 @@ def iguales(x: Path, y: Path) -> bool:
     return all(iguales(x / s, y / s) for s in c.common_dirs)
 
 
+def estado_skill(a=None) -> dict:
+    r = {}
+    for ag, base in AGENTES.items():
+        dst = destino(ag)
+        r[ag] = {"presente": (Path.home() / base).is_dir(), "instalada": (dst / "SKILL.md").is_file(),
+                 "al_dia": dst.is_dir() and iguales(SKILL, dst), "ruta": str(dst)}
+    if a is not None:
+        salir(r)
+    return r
+
+
 def instalar_skill(a):
+    """Sin --agente: los agentes que ya existen en este equipo. Con --agente: ese, aunque falte su carpeta."""
     hechos = {}
-    for dst in destinos():
+    for dst in ([destino(x) for x in a.agente] if a.agente else destinos()):
         if dst.exists() and iguales(SKILL, dst):
             hechos[str(dst)] = "al_dia"
             continue
         if dst.exists():
             shutil.rmtree(dst)   # solo la carpeta de esta skill, que es una copia generada
+        dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(SKILL, dst, ignore=shutil.ignore_patterns("__pycache__"))
         hechos[str(dst)] = "copiada"
+    if es_repo(SKILL.parents[2]):   # así la copia sabe dónde está el estudio de este equipo
+        recordar(SKILL.parents[2])
     salir({"skill": str(SKILL), "destinos": hechos or "no hay ~/.claude, ~/.codex ni ~/.dsh en este equipo"})
+
+
+# ------------------------------------------------------------------ conducir el estudio (API HTTP local)
+
+URL = os.environ.get("JMVG_URL", "http://127.0.0.1:8794").rstrip("/")
+TAM = {"wan": {"chico": (320, 576), "grande": (480, 832)},
+       "h3": {"chico": (384, 672), "grande": (512, 896), "maxima": (768, 1344)},
+       "paisajes": {"chico": (768, 768)}}
+
+
+def api(ruta: str, cuerpo: dict | None = None, timeout: int = 120) -> dict:
+    datos = json.dumps(cuerpo).encode() if cuerpo is not None else None
+    req = urllib.request.Request(URL + ruta, data=datos, headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read())
+    except urllib.error.HTTPError as e:   # el estudio responde {"error": "..."} con 400/404/409
+        try:
+            return json.loads(e.read())
+        except ValueError:
+            return {"error": f"HTTP {e.code}"}
+    except (urllib.error.URLError, OSError) as e:
+        return {"error": f"el estudio no responde en {URL} ({e}); corre: jmvg.py abrir"}
+
+
+def ok_o_salir(r: dict) -> dict:
+    if isinstance(r, dict) and r.get("error"):
+        salir({"error": r["error"]}, 1)
+    return r
+
+
+def abrir(a):
+    if "error" not in api("/api/conectores", timeout=3):
+        salir({"accion": "ya_abierto", "url": URL})
+    d = buscar_repo(None)
+    if not es_repo(d):
+        salir({"error": "no encuentro el repo; corre: jmvg.py traer"}, 1)
+    extra = {"creationflags": 0x00000200 | 0x00000008} if os.name == "nt" else {"start_new_session": True}
+    log = open(d / "visor.log", "a")
+    subprocess.Popen([sys.executable, str(d / "visor.py")], cwd=d, stdout=log, stderr=subprocess.STDOUT, **extra)
+    for _ in range(40):
+        time.sleep(0.5)
+        if "error" not in api("/api/conectores", timeout=2):
+            salir({"accion": "abierto", "url": URL})
+    salir({"error": "el estudio no arrancó; mira visor.log"}, 1)
+
+
+def corrida(r: dict) -> dict:
+    v = r.get("video")
+    return {k: x for k, x in {"id": r.get("id"), "fase": r.get("fase"), "motor": r.get("motor"), "nombre": r.get("nombre"),
+                              "prompt_es": r.get("prompt_es"), "segundos": r.get("total_seg"), "pico_gib": r.get("pico_gb"),
+                              "video": URL + v if v else None, "error": r.get("error")}.items() if x is not None}
+
+
+def estudio(a):
+    e = ok_o_salir(api("/api/estado"))
+    act = e.get("activa")
+    salir({"activa": {**corrida(act), "paso": act.get("paso"), "vivo": act.get("vivo")} if act else None,
+           "pendientes": [{"id": j["id"], "motor": j.get("motor"), "prompt_es": j.get("prompt_es")} for j in e.get("pendientes", [])],
+           "ultimos": [corrida(r) for r in e.get("terminadas", [])[:a.n]], "capacidades": e.get("capacidades")})
+
+
+def prompt(a):
+    salir(ok_o_salir(api("/api/prompt", {"es": a.texto, "motor": a.motor})))
+
+
+def crear(a):
+    if a.motor not in TAM or a.tam not in TAM[a.motor]:
+        salir({"error": f"tamaños de {a.motor}: {', '.join(TAM.get(a.motor, {}))}"}, 1)
+    en = a.en
+    if not en:
+        r = ok_o_salir(api("/api/prompt", {"es": a.es, "motor": a.motor}) if a.ia else api("/api/traducir", {"es": a.es}))
+        en = r.get("en", "")
+    w, h = TAM[a.motor][a.tam]
+    if a.ori == "h":
+        w, h = h, w
+    dur = 2 if a.motor == "paisajes" and a.dur not in (2, 4) else a.dur
+    j = ok_o_salir(api("/api/cola", {"motor": a.motor, "prompt_es": a.es, "prompt_en": en, "ancho": w, "alto": h,
+                                     "dur": dur, "semilla": a.semilla if a.semilla is not None else int.from_bytes(os.urandom(3), "big"),
+                                     "liviano": a.liviano}))
+    if not a.esperar:
+        salir({"id": j["id"], "estado": j["estado"], "prompt_en": en, "siguiente": f"jmvg.py esperar {j['id']}"})
+    a.id, a.max = j["id"], a.max
+    esperar(a)
+
+
+def esperar(a):
+    fin = time.time() + a.max
+    while time.time() < fin:
+        e = api("/api/estado")
+        if e.get("error"):
+            time.sleep(5)
+            continue
+        r = next((x for x in e.get("terminadas", []) if x.get("id") == a.id), None)
+        if r and r.get("fase") in ("listo", "error", "detenido"):
+            salir(corrida(r), 0 if r["fase"] == "listo" else 1)
+        time.sleep(5)
+    salir({"id": a.id, "fase": "sigue", "motivo": f"pasaron {a.max} s; vuelve a correr esperar"}, 2)
+
+
+def nombre_de(ref: str) -> str:
+    if not re.fullmatch(r"c\d+", ref):
+        return ref
+    e = ok_o_salir(api("/api/estado"))
+    r = next((x for x in e.get("terminadas", []) if x.get("id") == ref and x.get("video")), None)
+    if not r:
+        salir({"error": f"{ref} no tiene video listo"}, 1)
+    return r["nombre"]
+
+
+def seguir_final(tid: str, maximo: int):
+    fin = time.time() + maximo
+    while time.time() < fin:
+        s = api(f"/api/final/{tid}")
+        if s.get("fase") in ("listo", "error"):
+            if s.get("url"):
+                s["url"] = URL + s["url"]
+            salir(s, 0 if s["fase"] == "listo" else 1)
+        time.sleep(2)
+    salir({"id": tid, "fase": "sigue"}, 2)
+
+
+def musica(a):
+    r = ok_o_salir(api("/api/musica", {"nombre": nombre_de(a.video), "estilo": a.estilo, "modelo": a.modelo, "mezcla": a.mezcla}))
+    seguir_final(r["id"], a.max)
+
+
+def final(a):
+    r = ok_o_salir(api("/api/final", {"nombre": nombre_de(a.video), "salida": a.salida, "marca": None}))
+    seguir_final(r["id"], a.max)
+
+
+def conectores_estado(a):
+    salir(ok_o_salir(api("/api/conectores")))
+
+
+def detener(a):
+    salir(api("/api/detener", {}))
 
 
 def main():
@@ -272,10 +445,46 @@ def main():
         p.add_argument("--dir", default=None, help="carpeta del repo (si no, se busca sola)")
         if n == "config":
             p.add_argument("--json", action="store_true", help="todo en JSON")
-    sub.add_parser("instalar-skill")
+    p = sub.add_parser("instalar-skill")
+    p.add_argument("--agente", action="append", choices=sorted(AGENTES), help="claude, deepseek o codex (repetible)")
+    sub.add_parser("estado-skill")
+    for n in ("abrir", "conectores", "detener"):
+        sub.add_parser(n)
+    p = sub.add_parser("estudio")
+    p.add_argument("-n", type=int, default=5, help="cuántos videos terminados mostrar")
+    p = sub.add_parser("prompt")
+    p.add_argument("texto")
+    p.add_argument("--motor", default="wan", choices=sorted(TAM))
+    p = sub.add_parser("crear")
+    p.add_argument("--es", required=True, help="la escena en español")
+    p.add_argument("--en", default="", help="inglés ya escrito (si no, se traduce)")
+    p.add_argument("--ia", action="store_true", help="inglés optimizado con OpenRouter en vez del traductor")
+    p.add_argument("--motor", default="wan", choices=sorted(TAM))
+    p.add_argument("--dur", type=int, default=2)
+    p.add_argument("--tam", default="chico", choices=["chico", "grande", "maxima"])
+    p.add_argument("--ori", default="v", choices=["v", "h"])
+    p.add_argument("--semilla", type=int, default=None)
+    p.add_argument("--liviano", action="store_true", help="Wan en modo liviano (PC de 4 GB)")
+    p.add_argument("--esperar", action="store_true")
+    p.add_argument("--max", type=int, default=3600, help="segundos máximos de espera")
+    p = sub.add_parser("esperar")
+    p.add_argument("id")
+    p.add_argument("--max", type=int, default=3600)
+    p = sub.add_parser("musica")
+    p.add_argument("video", help="id (c012) o nombre del video")
+    p.add_argument("--estilo", required=True)
+    p.add_argument("--modelo", default="clip", choices=["clip", "pro"])
+    p.add_argument("--mezcla", default="encima", choices=["encima", "sola"])
+    p.add_argument("--max", type=int, default=600)
+    p = sub.add_parser("final")
+    p.add_argument("video")
+    p.add_argument("--salida", default="fhd", choices=["hd", "fhd", "4k"])
+    p.add_argument("--max", type=int, default=3600)
     a = ap.parse_args()
     {"traer": traer, "config": config, "mapa": mapa, "verificar": verificar,
-     "instalar-skill": instalar_skill}[a.orden](a)
+     "instalar-skill": instalar_skill, "estado-skill": estado_skill, "abrir": abrir, "estudio": estudio,
+     "prompt": prompt, "crear": crear, "esperar": esperar, "musica": musica, "final": final,
+     "conectores": conectores_estado, "detener": detener}[a.orden](a)
 
 
 if __name__ == "__main__":

@@ -166,6 +166,27 @@ Se instala con el instalador («Motor Paisajes») o con `python paisajes/instala
 con torch para procesador y 1,7 GB de modelos, todo dentro de `paisajes/`. Cómo trabaja, en `paisajes/motor.py`.
 Si está el «Agrandador 4K» usa Real-ESRGAN para el último ×2; si no, un agrandado simple.
 
+## Ideas de ejemplo e «Instalar en mi agente»
+
+- **Ideas**: debajo del texto, en Exprés y en Paso a paso, hay ejemplos con el inglés ya escrito para el modelo (qué se
+  ve, qué se mueve, cámara y luz). Cambian según el motor; con H3 se les suma el sonido. En Escenas hay historias de
+  tres escenas que describen al mismo sujeto igual en cada una, para que la continuidad se sostenga. Los ejemplos no
+  pasan por el traductor, así que funcionan sin Docker. Los de Paisajes se probaron uno por uno con su semilla.
+- **Mi agente** (arriba): copia la skill `jm-videogen` a Claude (`~/.claude/skills`), DeepSeek (`~/.dsh/skills`) o
+  Codex (`~/.codex/skills`). Dice si ya está y si hay una versión nueva.
+
+## Conectores: OpenRouter y Lyria (opcionales, con costo)
+
+Botón **Conectores** (arriba): pega la llave de OpenRouter; queda solo en `.env` de esta computadora (fuera de git) y
+no se vuelve a mostrar. Con la llave aparecen:
+
+- **Escribir el inglés con IA**, junto a las ideas: escribe el prompt optimizado para el motor elegido
+  (`deepseek/deepseek-v3.2`, una fracción de centavo). Sirve también sin Docker.
+- **Exportar → Música con Lyria**: Lyria 3 compone música instrumental y el estudio la pone en el video, bajo el
+  sonido de H3 o sola. Clip ~US$ 0,04; Pro ~US$ 0,08.
+
+Para agentes: `jmvg.py crear | esperar | prompt | musica | final | estudio` (ver la skill `jm-videogen`).
+
 ## Archivos
 
 | Archivo | Para qué |

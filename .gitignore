@@ -34,3 +34,5 @@ voz/instalado.json
 paisajes/.venv/
 paisajes/pesos/
 config-equipo.json
+.env
+.env.tmp

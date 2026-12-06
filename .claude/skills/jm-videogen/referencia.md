@@ -44,6 +44,19 @@ Copia el patrón de `paisajes/`, que es el más corto:
 
 **README:** sección con tabla medida (tiempo y pico de memoria por duración, equipo y fecha), y la licencia.
 
+## Conectores (con internet)
+
+`conectores.py` (solo biblioteca estándar) guarda la llave en `.env` (600, fuera de git) y llama a OpenRouter.
+Un conector nuevo sigue el mismo patrón:
+
+- La llave nunca vuelve a la interfaz ni a los registros: `estado()` solo dice si está.
+- Errores con texto para la persona (401: llave vencida; 402: sin saldo).
+- `JMVG_OPENROUTER_BASE` cambia la URL: así se prueba con un servidor falso sin gastar saldo.
+- Trabajos largos (como la música) van en un hilo, registrados en `FINALES`, y se siguen con `GET /api/final/<id>`.
+- Rutas: `GET/POST /api/conectores`, `POST /api/prompt`, `POST /api/musica`.
+- En la interfaz, lo que necesita llave se esconde o avisa según `capacidades.openrouter`.
+- Agrega su orden en `jmvg.py` para que un agente lo pueda usar.
+
 ## Otras funciones
 
 - **Ruta nueva**: `do_GET` / `do_POST` en `visor.py`. Valida todo lo que llega (tamaños, nombres con `re.fullmatch`,
