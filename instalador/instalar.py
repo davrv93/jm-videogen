@@ -115,6 +115,19 @@ def componentes() -> list[dict]:
             for f in ("ort.wasm.min.js", "ort-wasm-simd-threaded.wasm", "ort-wasm-simd-threaded.mjs")]},
         {"id": "traductor", "nombre": "Traductor español → inglés (Apertium en Docker, sin IA)", "mb": 200, "docker": True, "archivos": []},
     ]
+    if not WIN_VIEJO:
+        # Agrandador del «Video final» en 4K: Real-ESRGAN ncnn (Vulkan: NVIDIA, AMD, Intel o Apple con MoltenVK incluido).
+        # Sin Vulkan funcional el estudio sigue con el agrandado simple (lanczos) y lo avisa.
+        so = "windows" if ES_WIN else "macos" if ES_MAC else "ubuntu"
+        c.append({"id": "escalador", "nombre": "Agrandador 4K (Real-ESRGAN, para el video final)", "mb": 45,
+                  "archivos": [("https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/"
+                                f"realesrgan-ncnn-vulkan-20220424-{so}.zip", "descargas/realesrgan.zip",
+                                "ziparbol:herramientas/realesrgan")]})
+    if not ES_WIN or WIN_VER >= (10, 0):
+        c.append({"id": "paisajes", "nombre": "Motor Paisajes (MiniDance, ~20 s por video, solo naturaleza)",
+                  "mb": 1900, "archivos": [], "script": "paisajes/instalar.py"})
+        c.append({"id": "voz", "nombre": "Voz en español (Qwen3-TTS 1.7B, requiere Python 3.11–3.13)",
+                  "mb": 6500, "archivos": [], "voz": True})
     return c
 
 
@@ -262,7 +275,7 @@ def escanear() -> dict:
     ]
     comp = componentes()
     marcar = {"motor": soportado, "ffmpeg": True, "wan": soportado and ram >= 4 and disco_ok, "fotoviva": True,
-              "traductor": docker == "listo", "motorgpu": dedicada or integrada, "h3": h3_modo[0] == "ok"}
+              "voz": False, "traductor": docker == "listo", "motorgpu": dedicada or integrada, "h3": h3_modo[0] == "ok"}
     for k in comp:
         k["marcado"] = marcar.get(k["id"], True)
         k["listo"] = all((RAIZ / dst).exists() and (RAIZ / dst).stat().st_size > 0 for _, dst, modo in k["archivos"] if not modo)
@@ -273,6 +286,15 @@ def escanear() -> dict:
                 k["listo"] = k["listo"] and (d / "jm-videogen.txt").exists()
         if k["id"] == "ffmpeg":
             k["listo"] = (RAIZ / "herramientas" / "ffmpeg" / ("ffmpeg.exe" if ES_WIN else "ffmpeg")).exists()
+        if k["id"] == "escalador":
+            e = RAIZ / "herramientas" / "realesrgan"
+            k["listo"] = (e / ("realesrgan-ncnn-vulkan.exe" if ES_WIN else "realesrgan-ncnn-vulkan")).exists() \
+                and (e / "models" / "realesrgan-x4plus.param").exists()
+        if k.get("voz"):
+            k["listo"] = (RAIZ / "voz" / "instalado.json").is_file()
+        if k["id"] == "paisajes":
+            py = RAIZ / "paisajes" / ".venv" / ("Scripts/python.exe" if ES_WIN else "bin/python")
+            k["listo"] = py.exists() and (RAIZ / "paisajes" / "pesos" / "qwen3" / "model.safetensors").exists()
         if k.get("docker"):
             k["listo"] = docker == "listo" and subprocess.run(["docker", "image", "inspect", "apertium-es-en"],
                                                               capture_output=True).returncode == 0
@@ -362,6 +384,11 @@ def extraer(zipf: Path, modo: str):
             nombre = Path(n).name
             if tipo == "zipbin" and "/bin/" not in n:   # ffmpeg de Windows: solo los .exe de bin/
                 continue
+            if tipo == "ziparbol":   # conserva las carpetas (Real-ESRGAN busca sus modelos en models/)
+                if Path(n).is_absolute() or ".." in Path(n).parts or Path(n).suffix in (".jpg", ".mp4", ".md"):
+                    continue
+                nombre = n
+                (d / nombre).parent.mkdir(parents=True, exist_ok=True)
             with z.open(n) as src, open(d / nombre, "wb") as out:
                 shutil.copyfileobj(src, out)
             if not ES_WIN:
@@ -378,6 +405,20 @@ def instalar(ids: list[str]):
         for c, item in zip(comp, P["items"]):
             item["estado"] = "trabajando"
             log(f"Empieza: {c['nombre']}")
+            if c.get("voz"):
+                log("Preparando el entorno de voz y descargando el modelo. Puede tardar varios minutos.")
+                r = subprocess.run([sys.executable, str(RAIZ / "voz" / "instalar.py")],
+                                   capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=7200)
+                if r.returncode:
+                    raise RuntimeError("No se pudo instalar la voz: " + (r.stderr or r.stdout)[-1200:])
+                log("Voz instalada (los GB indicados son una estimación).")
+            if c.get("script"):
+                log("Preparando el entorno de Python y bajando los modelos. Puede tardar varios minutos.")
+                r = subprocess.run([sys.executable, str(RAIZ / c["script"])], capture_output=True, text=True,
+                                   encoding="utf-8", errors="replace", timeout=7200)
+                if r.returncode:
+                    raise RuntimeError(f"No se pudo instalar {c['nombre']}: " + (r.stderr or r.stdout)[-1200:])
+                log(r.stdout.strip().splitlines()[-1] if r.stdout.strip() else "Listo.")
             if c.get("docker"):
                 r = subprocess.run(["docker", "build", "-t", "apertium-es-en", str(RAIZ / "traductor")], capture_output=True, text=True)
                 if r.returncode:

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voz en español · JM VideoGen</title><!--ESTILOS--></head>
+<body>
+<header class="barra"><a href="/">← Volver al estudio</a><h1 class="marca">Voz en español <small>Qwen3-TTS · Generación local</small></h1></header>
+<main class="lado">
+<div class="vista">
+  <h2>Una voz nueva para tu video</h2>
+  <p class="ayuda">Escribe exactamente lo que quieres escuchar. El audio se genera por separado, sin volver a hacer el video.</p>
+  <p id="instalacion" class="aviso" role="status">Comprobando los modelos instalados…</p>
+  <details><summary>Instalar la voz en Mac, Windows o Linux</summary>
+    <p>Desde la carpeta de JM VideoGen, con Python 3.11, 3.12 o 3.13 de 64 bits:</p>
+    <pre>python voz/instalar.py</pre>
+    <p>En Mac o Linux el comando puede ser <code>python3</code>. En Windows también puedes usar <code>py -3.12</code>.</p>
+    <p>Para el modelo pequeño: <code>python voz/instalar.py --tamano 0.6B</code>. Para CPU en Windows/Linux, añade <code>--cpu</code>.</p>
+    <p>La primera instalación descarga varios GB. Después genera sin internet. Mac con chip Apple usa MLX; los demás usan PyTorch con CPU o NVIDIA CUDA. El modelo grande pide más memoria; esto no es el modo de video para PCs de 4 GB.</p>
+  </details>
+  <form id="form-voz" class="vista">
+    <label for="texto">Texto de la narración</label>
+    <textarea id="texto" class="grande" maxlength="2500" required placeholder="Hoy comienza una nueva historia…"></textarea>
+    <div class="fila"><label for="tamano">Modelo</label><select id="tamano"><option value="1.7B">1.7B · Mayor calidad</option><option value="0.6B">0.6B · Menor consumo</option></select></div>
+    <div class="fila"><label for="voz">Voz</label><select id="voz"></select></div>
+    <label for="estilo">Interpretación (opcional, modelo 1.7B)</label>
+    <textarea id="estilo" maxlength="500" placeholder="Tono cálido, narración tranquila y pausada."></textarea>
+    <p class="ayuda">Todas las voces pueden hablar español; el acento depende de la voz. El modelo 0.6B no ofrece el mismo control de interpretación.</p>
+    <button class="principal" id="generar" disabled>Generar voz</button>
+  </form>
+  <p id="estado" class="aviso" role="status" aria-live="polite" hidden></p>
+  <section id="resultado" class="vista" hidden>
+    <h2>Escucha la voz</h2><audio id="audio" controls preload="metadata"></audio>
+    <a id="wav" download>Descargar voz WAV</a>
+    <h2>Crear video con esta voz</h2>
+    <p class="ayuda">La voz reemplaza el sonido original. Se guarda una copia del video. Si el texto es más largo que el video, te avisaremos para que lo ajustes.</p>
+    <label for="video">Video del estudio</label><select id="video"></select>
+    <button id="recargar" type="button">Actualizar videos</button>
+    <button id="unir" type="button">Exportar video con voz</button>
+    <a id="mp4" download hidden>Descargar video con voz</a>
+  </section>
+</div>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+let id = null, ultimoAudio = null;
+async function api(url, datos) {
+  const r = await fetch(url, datos === undefined ? {} : {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(datos)});
+  const d = await r.json();
+  if (!r.ok || d.error) throw new Error(d.error || 'No se pudo completar la operación.');
+  return d;
+}
+function aviso(texto, error=false) { $('#estado').hidden=false; $('#estado').textContent=texto; $('#estado').className=error?'aviso mal':'aviso'; }
+async function videos() {
+  const d=await api('/api/voz/videos'), previo=$('#video').value;
+  $('#video').replaceChildren(...d.videos.map(n=>new Option(n,n)));
+  if(d.videos.includes(previo)) $('#video').value=previo;
+  $('#unir').disabled=!d.videos.length;
+}
+async function estado() {
+  try {
+    const d=await api('/api/voz/estado');
+    $('#instalacion').textContent=d.instalado?'Modelos disponibles: '+d.tamanos.join(', ')+' · '+(d.backend==='mlx'?'MLX en Mac':'PyTorch, CPU o NVIDIA'):'Falta instalar Qwen3-TTS. Abre las instrucciones de instalación.';
+    if (!$('#voz').options.length) $('#voz').replaceChildren(...d.voces.map(n=>new Option(n,n)));
+    [...$('#tamano').options].forEach(o=>o.disabled=!d.tamanos.includes(o.value));
+    if(d.tamanos.length&&!d.tamanos.includes($('#tamano').value)) $('#tamano').value=d.tamanos[d.tamanos.length-1];
+    $('#estilo').disabled=$('#tamano').value==='0.6B';
+    const t=d.trabajo, ocupado=t&&['esperando','generando'].includes(t.estado);
+    $('#generar').disabled=!d.instalado||ocupado;
+    if(t) {
+      id=t.id;
+      if(t.estado==='esperando') aviso('Esperando a que termine el motor de video…');
+      if(t.estado==='generando') aviso('Generando voz. En CPU puede tardar varios minutos…');
+      if(t.estado==='error') aviso(t.error,true);
+      if(t.estado==='listo'&&ultimoAudio!==t.id) {
+        ultimoAudio=t.id; $('#resultado').hidden=false; $('#audio').src=t.url; $('#wav').href=t.url;
+        $('#mp4').hidden=true; aviso('Voz lista: '+t.dur+' segundos.'); await videos();
+      }
+    }
+  } catch(e) { aviso(e.message,true); }
+}
+$('#tamano').onchange=()=>{$('#estilo').disabled=$('#tamano').value==='0.6B'};
+$('#form-voz').onsubmit=async e=>{
+  e.preventDefault(); $('#generar').disabled=true;
+  try { await api('/api/voz/generar',{texto:$('#texto').value,voz:$('#voz').value,tamano:$('#tamano').value,estilo:$('#estilo').disabled?'':$('#estilo').value}); await estado(); }
+  catch(e) { aviso(e.message,true); $('#generar').disabled=false; }
+};
+$('#recargar').onclick=()=>videos().catch(e=>aviso(e.message,true));
+$('#unir').onclick=async()=>{
+  $('#unir').disabled=true; aviso('Exportando video con voz…');
+  try {const d=await api('/api/voz/unir',{id:ultimoAudio,video:$('#video').value}); $('#mp4').href=d.url; $('#mp4').hidden=false; aviso('Video con voz listo.');}
+  catch(e) { aviso(e.message,true); }
+  finally {$('#unir').disabled=false;}
+};
+estado(); setInterval(estado,2500);
+</script></body></html>

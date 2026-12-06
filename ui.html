@@ -65,6 +65,7 @@ button:focus-visible,.chip input:focus-visible+span,.motor input:focus-visible+s
 .motor small{font-size:13px;color:var(--media);line-height:1.4}
 .motor input:checked+span{background:var(--lavanda);border-color:var(--lavanda2)}
 .motor.h3 input:checked+span{background:var(--mantequilla);border-color:var(--oro)}
+.motor.pais{grid-column:1/-1}.motor.pais input:checked+span{background:var(--menta);border-color:var(--verde)}
 
 .fila{display:grid;grid-template-columns:102px 1fr;gap:10px;align-items:center}
 .fila>span{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--media)}
@@ -344,6 +345,21 @@ button:active:not(:disabled),.chip:active span,.motor:active>span,details.exp su
 @media (prefers-reduced-motion:reduce){.firmamento .polvo i{animation:none}}
 .video{content-visibility:auto;contain-intrinsic-size:auto 430px}
 .lado{overscroll-behavior:contain}
+/* video final: HD, Full HD o 4K con logo y etiqueta */
+dialog.final{border:1.5px solid var(--lavanda2);border-radius:24px;background:var(--panel);color:var(--tinta);padding:0;width:min(760px,calc(100vw - 24px));max-height:calc(100vh - 24px)}
+dialog.final::backdrop{background:rgba(20,26,70,.45)}
+.final .cuerpo{display:grid;grid-template-columns:minmax(0,240px) 1fr;gap:22px;padding:22px}
+@media (max-width:640px){.final .cuerpo{grid-template-columns:1fr}.final .vista{max-width:220px;margin:auto}}
+.final h2{margin:0 0 4px;font-size:20px}.final .sub{margin:0 0 14px;color:var(--media);font-size:14px}
+.final .vista{position:relative;border-radius:16px;overflow:hidden;background:#000;align-self:start}
+.final .vista img,.final .vista canvas{display:block;width:100%;height:auto}.final .vista canvas{position:absolute;inset:0;height:100%}
+.final .grupo{display:grid;gap:8px;margin-bottom:16px}.final .grupo>b{font-size:14px}
+.final .grupo .chips{display:flex;flex-wrap:wrap;gap:6px;border:0;padding:0;margin:0}
+.final input[type=text]{font:inherit;padding:8px 12px;border:1.5px solid var(--linea);border-radius:12px;background:var(--fondo);color:var(--tinta)}
+.final .nota{font-size:13px;color:var(--media);margin:0}.final .nota.ojo{color:var(--oro)}
+.final .pie{display:flex;gap:10px;justify-content:flex-end;align-items:center;padding:14px 22px;border-top:1.5px solid var(--linea)}
+.final .barra{flex:1;height:8px;border-radius:99px;background:var(--lavanda);overflow:hidden}.final .barra i{display:block;height:100%;width:0;background:var(--azul);transition:width .4s}
+.final .listo{display:flex;gap:8px;flex-wrap:wrap}.final .listo a{text-decoration:none}
 </style></head><body>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -362,6 +378,7 @@ button:active:not(:disabled),.chip:active span,.motor:active>span,details.exp su
   <symbol id="i-ojo" viewBox="0 0 24 24"><path d="M12 4l9 16H3L12 4zM12 10v4M12 17h.01"/></symbol>
   <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/></symbol>
   <symbol id="i-rayo" viewBox="0 0 24 24"><path d="M13 3L5 13h6l-1 8 8-10h-6l1-8z"/></symbol>
+  <symbol id="i-monte" viewBox="0 0 24 24"><path d="M3 19l6-9 4 6 3-4 5 7H3zM16 7.5a1.5 1.5 0 1 0 0-.01"/></symbol>
   <symbol id="i-gema" viewBox="0 0 24 24"><path d="M6 4h12l3 5-9 11L3 9l3-5zM3 9h18M9 4l-1 5 4 11 4-11-1-5"/></symbol>
   <symbol id="i-pasos" viewBox="0 0 24 24"><path d="M4 6h2M4 12h2M4 18h2M10 6h10M10 12h10M10 18h10"/></symbol>
   <symbol id="i-sonido" viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4H4zM16.5 9a4 4 0 0 1 0 6"/></symbol>
@@ -400,6 +417,7 @@ button:active:not(:disabled),.chip:active span,.motor:active>span,details.exp su
     </g>
   </svg>
   <span class="hueco"></span>
+  <a class="tono" href="/voz/">Voz en español</a>
   <a class="tono" href="/foto-viva/" title="Anima una foto en el navegador, para PCs básicas" style="text-decoration:none;color:var(--azul)"><svg class="i"><use href="#i-foto"/></svg><span>Foto viva</span></a>
   <button type="button" class="tono" id="tono" aria-pressed="true" title="Sonidos al tocar"><svg class="i" viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4H4z"/><path class="ondas" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/></svg><span>Sonido</span></button>
   <span class="sello"><svg class="i"><use href="#i-cpu"/></svg>Todo se genera aquí, sin internet</span>
@@ -419,6 +437,7 @@ button:active:not(:disabled),.chip:active span,.motor:active>span,details.exp su
     <fieldset class="motores"><legend hidden>Motor</legend>
       <label class="motor"><input type="radio" name="motor-x" value="wan" checked><span><b><svg class="i"><use href="#i-rayo"/></svg>Rápido</b><small>Wan 1.3B. Solo procesador, sin sonido.</small></span></label>
       <label class="motor h3"><input type="radio" name="motor-x" value="h3"><span><b><svg class="i"><use href="#i-gema"/></svg>Calidad</b><small>H3. Con sonido, usa la tarjeta gráfica.</small></span></label>
+      <label class="motor pais" hidden><input type="radio" name="motor-x" value="paisajes"><span><b><svg class="i"><use href="#i-monte"/></svg>Paisajes</b><small>MiniDance. Unos 20 segundos y poca memoria. Solo naturaleza: sin animales ni personas.</small></span></label>
     </fieldset>
     <label class="interruptor liviano-sw"><input type="checkbox" class="liviano"><span class="sw"><i></i></span>
       <span><b>Modo liviano · PC de 4 GB</b><small>Hace la mitad de los cuadros y rellena el resto. Usa unos 1,3 GB en vez de 2,3 GB y tarda un tercio menos.</small></span></label>
@@ -480,6 +499,7 @@ button:active:not(:disabled),.chip:active span,.motor:active>span,details.exp su
         <fieldset class="motores" style="grid-template-columns:1fr"><legend hidden>Motor</legend>
           <label class="motor"><input type="radio" name="motor-g" value="wan" checked><span><b><svg class="i"><use href="#i-rayo"/></svg>Rápido, con Wan 1.3B</b><small>Solo usa el procesador y unos 2,5 GB de memoria. De 2 a 18 minutos. Sin sonido, 16 cuadros por segundo.</small></span></label>
           <label class="motor h3"><input type="radio" name="motor-g" value="h3"><span><b><svg class="i"><use href="#i-gema"/></svg>Calidad, con MiniMax H3</b><small>Más detalle y con sonido. Usa la tarjeta de video si la hay; sin ella, el procesador y bastante más tiempo.</small></span></label>
+          <label class="motor pais" hidden><input type="radio" name="motor-g" value="paisajes"><span><b><svg class="i"><use href="#i-monte"/></svg>Paisajes, con MiniDance</b><small>Mar, bosques, montañas, cascadas y cielos en unos 20 segundos, con menos de 1,5 GB de memoria. Cuadrado de 768 × 768, sin sonido. No sabe dibujar animales, personas ni vehículos.</small></span></label>
         </fieldset>
         <label class="interruptor liviano-sw"><input type="checkbox" class="liviano"><span class="sw"><i></i></span>
       <span><b>Modo liviano · PC de 4 GB</b><small>Hace la mitad de los cuadros y rellena el resto. Usa unos 1,3 GB en vez de 2,3 GB y tarda un tercio menos.</small></span></label>
@@ -504,7 +524,8 @@ button:active:not(:disabled),.chip:active span,.motor:active>span,details.exp su
         <div class="fila"><span><svg class="i"><use href="#i-tam"/></svg>Tamaño</span>
           <fieldset class="chips"><legend hidden>Tamaño</legend>
             <label class="chip"><input type="radio" name="tam" value="chico" checked><span>Chico <small id="t-chico"></small></span></label>
-            <label class="chip"><input type="radio" name="tam" value="grande"><span>Grande <small id="t-grande"></small></span></label></fieldset></div>
+            <label class="chip"><input type="radio" name="tam" value="grande"><span>Grande <small id="t-grande"></small></span></label>
+            <label class="chip" id="chip-maxima" hidden><input type="radio" name="tam" value="maxima"><span>Máxima <small>768 × 1344, para Full HD y 4K</small></span></label></fieldset></div>
         <div class="fila"><span><svg class="i"><use href="#i-forma"/></svg>Formato</span>
           <fieldset class="chips"><legend hidden>Formato</legend>
             <label class="chip"><input type="radio" name="ori" value="v" checked><span>Vertical</span></label>
@@ -567,7 +588,7 @@ button:active:not(:disabled),.chip:active span,.motor:active>span,details.exp su
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const ic=n=>`<svg class="i"><use href="#i-${n}"/></svg>`;
 const mmss=s=>{s=Math.round(s);const m=Math.floor(s/60);return m?`${m} min ${String(s%60).padStart(2,'0')} s`:`${s} s`};
-const mins=s=>{const m=Math.max(1,Math.round(s/60));return m===1?'cerca de 1 minuto':`unos ${m} minutos`};
+const mins=s=>{if(s<45)return `unos ${Math.round(s/5)*5} segundos`;const m=Math.max(1,Math.round(s/60));return m===1?'cerca de 1 minuto':`unos ${m} minutos`};
 const falta=s=>(Math.round(s/60)<=1?'Le falta ':'Le faltan ')+mins(s);
 const gb=x=>x.toFixed(1).replace('.',',')+' GB';
 const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -575,31 +596,37 @@ const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const G=window.gsap&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&!location.search.includes('sinanim')?window.gsap:null;
 
 // ---------- estado del formulario
-const TAM={wan:{chico:[320,576],grande:[480,832]},h3:{chico:[384,672],grande:[512,896]}};
-const H3_SEG={chico:{1:195,2:450,3:510,4:565,6:930},grande:{1:260,2:579,3:760,4:1100,6:2100}};   // 2 s medido; 1 y 3 s estimados
-const MOTOR={wan:'Rápido (Wan 1.3B)',h3:'Calidad (H3)'};
+const CAP={};   // lo que este equipo puede hacer (visor.py → capacidades)
+const TAM={wan:{chico:[320,576],grande:[480,832]},h3:{chico:[384,672],grande:[512,896],maxima:[768,1344]},paisajes:{chico:[768,768],grande:[768,768]}};
+const H3_SEG={chico:{1:195,2:450,3:510,4:565,6:930},grande:{1:260,2:579,3:760,4:1100,6:2100},maxima:{1:640,2:1411,3:1850,4:2700,6:5100}};   // 2 s medido; los demás estimados
+const MOTOR={wan:'Rápido (Wan 1.3B)',h3:'Calidad (H3)',paisajes:'Paisajes (MiniDance)'};
 const S={liviano:(()=>{try{return localStorage.getItem('jmvg-liviano')==='si'}catch(e){return false}})(),modo:'expres',motor:'wan',es:'',en:'',enTocado:false,traducido:'',faltan:[],tam:'chico',ori:'v',dur:2,semilla:2711,etapa:0,foto:null};
-function segundos(motor,tam,dur,liv=S.liviano){if(motor==='h3')return H3_SEG[tam][dur]||H3_SEG[tam][3]*dur/3;
+function segundos(motor,tam,dur,liv=S.liviano){if(motor==='paisajes')return dur>2?25:20;if(motor==='h3')return H3_SEG[tam][dur]||H3_SEG[tam][3]*dur/3;
   const [w,h]=TAM.wan[tam], f=liv?dur*8+1:dur*16+1, T=((f-1)/4+1)*(w/16)*(h/16);return 15+4*(0.00402*T+5.51e-7*T*T)+6.1*f*(w*h/1e6)}
 function medidas(){let [w,h]=TAM[S.motor][S.tam];if(S.ori==='h')[w,h]=[h,w];return [w,h]}
 
 function pintarForm(){
   if(S.foto)S.motor='h3';
-  if(S.motor!=='h3'&&S.dur>3)S.dur=3;
-  document.querySelector('#dur-6').hidden=document.querySelector('#dur-4').hidden=S.motor!=='h3';
+  if(S.motor==='paisajes'&&S.dur!==4)S.dur=2;else if(S.motor==='wan'&&S.dur>3)S.dur=3;
+  const pais=S.motor==='paisajes';   // 768 × 768, 2 o 4 s: se esconde lo que no aplica
+  $$('input[name=dur]').forEach(i=>i.closest('.chip').hidden=pais&&!['2','4'].includes(i.value));
+  $$('input[name=tam][value=grande],input[name=ori]').forEach(i=>i.closest(i.name==='ori'?'.fila':'.chip').hidden=pais);
+  if(S.tam==='maxima'&&(S.motor!=='h3'||!CAP.h3_maxima))S.tam='grande';
+  $('#chip-maxima').hidden=S.motor!=='h3'||!CAP.h3_maxima;
+  document.querySelector('#dur-6').hidden=S.motor!=='h3';document.querySelector('#dur-4').hidden=S.motor==='wan';
   $$('input[name=motor-x],input[name=motor-g]').forEach(i=>{i.checked=i.value===S.motor;
-    const no=!!S.foto&&i.value==='wan';i.disabled=no;i.closest('.motor').classList.toggle('apagado',no)});
+    const no=!!S.foto&&i.value!=='h3';i.disabled=no;i.closest('.motor').classList.toggle('apagado',no)});
   ['tam','ori','dur'].forEach(n=>$$(`input[name=${n}]`).forEach(i=>i.checked=i.value===String(S[n])));
   $$('.zona').forEach(z=>{z.querySelector('.soltar').hidden=!!S.foto;z.querySelector('.puesta').hidden=!S.foto;if(S.foto)z.querySelector('img').src=S.foto.url});
-  $$('textarea.es').forEach(a=>a.placeholder=S.foto?'Di qué se mueve en la foto: parpadea despacio y mueve la cola.':'Un cachorro corre por el jardín, visto de lado, con una cerca de madera al fondo.');
+  $$('textarea.es').forEach(a=>a.placeholder=S.foto?'Di qué se mueve en la foto: parpadea despacio y mueve la cola.':pais?'Olas que llegan a una playa de arena al atardecer, con nubes que pasan despacio.':'Un cachorro corre por el jardín, visto de lado, con una cerca de madera al fondo.');
   $$('textarea.es').forEach(t=>{if(t.value!==S.es)t.value=S.es});
   $('#t-chico').textContent=TAM[S.motor].chico.join(' × '); $('#t-grande').textContent=TAM[S.motor].grande.join(' × ');
   $$('input.liviano').forEach(i=>i.checked=S.liviano);
   $$('#expres .liviano-sw, #guiado .liviano-sw').forEach(l=>l.hidden=S.motor!=='wan');
-  $('#x-resumen').textContent=`Saldrá chico, ${S.foto&&S.ori==='h'?'horizontal':'vertical'} y de 2 segundos${S.motor==='h3'?', con sonido':''}${S.motor==='wan'&&S.liviano?', en modo liviano':''}${S.foto?', desde tu foto':''}. Tarda ${mins(segundos(S.motor,'chico',2))}.`;
+  $('#x-resumen').textContent=`Saldrá ${pais?'cuadrado, de 768 × 768,':`chico, ${S.foto&&S.ori==='h'?'horizontal':'vertical'}`} y de 2 segundos${S.motor==='h3'?', con sonido':''}${S.motor==='wan'&&S.liviano?', en modo liviano':''}${S.foto?', desde tu foto':''}. Tarda ${mins(segundos(S.motor,'chico',2))}.`;
   const [w,h]=medidas();
   $('#g-rev').innerHTML=[['Motor',MOTOR[S.motor]],['Escena',esc(S.es)||'<em>Falta escribirla</em>'],['Inglés',esc(S.en)||'<em>Falta la traducción</em>'],
-    ['Tamaño',`${S.tam==='chico'?'Chico':'Grande'}, ${w} × ${h}`],['Duración',`${S.dur} s${S.motor==='h3'?', con sonido':''}`],['Variante',S.semilla],
+    ['Tamaño',`${{chico:'Chico',grande:'Grande',maxima:'Máxima'}[S.tam]}, ${w} × ${h}`],['Duración',`${S.dur} s${S.motor==='h3'?', con sonido':''}`],['Variante',S.semilla],
     ...(S.motor==='wan'&&S.liviano?[['Modo','Liviano, para PC de 4 GB']]:[]),['Tardará',`${mins(segundos(S.motor,S.tam,S.dur))} cuando le toque`],...(S.foto?[['Foto',`<img src="${S.foto.url}" alt="Foto de referencia">`]]:[])].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}
 $$('input[name=motor-x],input[name=motor-g]').forEach(i=>i.addEventListener('change',()=>{S.motor=i.value;pintarForm()}));
 $$('textarea.es').forEach(t=>t.addEventListener('input',()=>{S.es=t.value;$$('textarea.es').forEach(o=>{if(o!==t)o.value=S.es})}));
@@ -695,8 +722,8 @@ $$('.modos button').forEach(b=>b.onclick=()=>modo(b.dataset.modo));
 // ---------- panel derecho
 const titulo=r=>esc(r.prompt_es||r.prompt_en||r.nombre);
 const durTxt=p=>{const f=+p.cuadros, fps=+(p.fps||16);return f?`${Math.max(1,Math.round((f-1)/fps))} s`:null};
-function etqs(p,extra=[]){const h3=p.motor==='h3';
-  const l=[`${ic(h3?'gema':'rayo')}${h3?'H3':'Wan'}`,p.ancho&&`${p.ancho} × ${p.alto}`,durTxt(p),h3&&`${ic('sonido')}con sonido`,p.foto&&`${ic('foto')}desde una foto`,p.liviano&&'modo liviano',...extra].filter(Boolean);
+function etqs(p,extra=[]){const h3=p.motor==='h3', pa=p.motor==='paisajes';
+  const l=[`${ic(h3?'gema':pa?'monte':'rayo')}${h3?'H3':pa?'Paisajes':'Wan'}`,p.ancho&&`${p.ancho} × ${p.alto}`,durTxt(p),h3&&`${ic('sonido')}con sonido`,p.foto&&`${ic('foto')}desde una foto`,p.liviano&&'modo liviano',...extra].filter(Boolean);
   return `<ul class="etqs">${l.map(x=>`<li>${x}</li>`).join('')}</ul>`}
 $('#lista').innerHTML='<div id="c-activa"></div><div id="c-espera"></div><div id="c-listos"></div>';
 
@@ -784,7 +811,7 @@ function llegada(de,card){const a=card.getBoundingClientRect(), f=document.creat
   setTimeout(()=>confeti(a.left+a.width/2,a.top+Math.min(a.height,320)/2,28),800)}
 
 function pendientes(l){return `<section class="seccion"><h2>${ic('reloj')}En espera<span class="cuenta">${l.length}</span></h2><ol class="espera">${l.map(j=>
-  `<li data-id="${j.id}"><div><p>${esc(j.prompt_es||j.prompt_en)}</p><small>${j.motor==='h3'?'H3':'Wan'}, ${j.ancho} × ${j.alto}, ${j.dur||2} s${j.estado==='esperando'?', empieza cuando termine la escena anterior':`, variante ${j.semilla}`}${j.foto?', desde una foto':''}</small></div>
+  `<li data-id="${j.id}"><div><p>${esc(j.prompt_es||j.prompt_en)}</p><small>${{h3:'H3',paisajes:'Paisajes'}[j.motor]||'Wan'}, ${j.ancho} × ${j.alto}, ${j.dur||2} s${j.estado==='esperando'?', empieza cuando termine la escena anterior':`, variante ${j.semilla}`}${j.foto?', desde una foto':''}</small></div>
    <button class="rojo" onclick="quitar('${j.id}')">${ic('quitar')}Quitar</button></li>`).join('')}</ol></section>`}
 function listos(l){return `<section class="seccion"><h2>${ic('peli')}Videos listos<span class="cuenta">${l.filter(r=>r.video).length}</span></h2><div class="listos">${l.map((r,i)=>{
   const ancho=+r.params.ancho>+r.params.alto, estado={error:'No se pudo generar',detenido:'Lo detuviste antes de terminar'}[r.fase], h3=r.motor==='h3';
@@ -794,7 +821,8 @@ function listos(l){return `<section class="seccion"><h2>${ic('peli')}Videos list
       <a href="/exportar/${esc(r.nombre)}?f=mp4">Video MP4<small>Tal como salió</small></a>
       <a href="/exportar/${esc(r.nombre)}?f=grande">Grande${h3?'':' y fluido'}<small>El doble de tamaño${h3?'':', 32 cuadros por segundo'}. Tarda un momento.</small></a>
       ${h3?`<a href="/exportar/${esc(r.nombre)}?f=mudo">Sin sonido<small>El mismo video, sin el audio</small></a>`:''}
-      <a href="/exportar/${esc(r.nombre)}?f=gif">GIF animado<small>Liviano, para chats y páginas</small></a></div></details>`:'';
+      <a href="/exportar/${esc(r.nombre)}?f=gif">GIF animado<small>Liviano, para chats y páginas</small></a>
+      <a href="#" onclick="abrirFinal(${i});return false">Video final<small>HD, Full HD o 4K, con tu logo y «Generado con IA»</small></a></div></details>`:'';
   return `<article class="video ${ancho?'ancho':''}" data-id="${r.id}">${cuerpo}<div class="texto"><p>${titulo(r)}</p>${etqs({...r.params,motor:r.motor,foto:r.foto},extra)}
     <div class="acciones">${exp}${r.video?`<button class="alinea" onclick="aLinea(${i},this)">${ic('mas')}A la línea</button>`:''}${r.prompt_es?`<button onclick="reusar(${i})">${ic('otra')}Usar el texto</button>`:''}<button class="rojo" onclick="borrar('${r.id}')">${ic('quitar')}Borrar</button></div></div></article>`}).join('')}</div>${papelera()}</section>`}
 function papelera(){return pap&&pap.n?`<p class="papelera">${ic('quitar')}<span>En la papelera hay ${pap.n} ${pap.n===1?'video':'videos'}, ${String(pap.mb).replace('.',',')} MB.</span><button class="texto" onclick="vaciar()">Vaciar la papelera</button></p>`:''}
@@ -1232,7 +1260,7 @@ $$('input.liviano').forEach(i=>i.addEventListener('change',()=>{S.liviano=i.chec
 pintarForm();
 
 // ---------- lo que este equipo puede hacer: sin H3 no se ofrece «Calidad» ni la foto; sin traductor, se avisa
-function aplicarCapacidades(c){aplicarCapacidades.hecho=true;
+function aplicarCapacidades(c){aplicarCapacidades.hecho=true;Object.assign(CAP,c);$$('.motor.pais').forEach(l=>l.hidden=!c.paisajes);pintarForm();
   if(!c.h3){$$('.motor.h3').forEach(l=>l.hidden=true);$$('.zona').forEach(z=>z.hidden=true);
     $$('input[name=e-motor][value=h3]').forEach(i=>{i.disabled=true;i.closest('.chip').hidden=true});
     if(S.motor==='h3'){S.motor='wan'}S.foto=null;
@@ -1242,4 +1270,66 @@ function aplicarCapacidades(c){aplicarCapacidades.hecho=true;
   if(!c.traductor){const n=document.createElement('p');n.className='aviso ojo';
     n.innerHTML=ic('ojo')+'<span>El traductor no está instalado (necesita Docker Desktop). Escribe la escena en inglés en «Paso a paso», etapa 3.</span>';
     $('#panel').insertBefore(n,$('#panel').children[1])}}
+
+// ---------- video final: HD, Full HD o 4K con logo y «Generado con IA»
+// El navegador dibuja la capa en un PNG transparente del tamaño final y el estudio la pone encima con ffmpeg.
+const FINAL_SAL={hd:['HD',720,1280],fhd:['Full HD',1080,1920],'4k':['4K',2160,3840]};
+const F={salida:'fhd',logo:'jmd',pos:'der',etq:true,texto:'Generado con IA',mio:null,jmd:null,r:null,t:null};
+async function logoJMD(){if(F.jmd)return F.jmd;
+  const t=(await (await fetch('/jmd-logo.svg')).text()).replace(/color:\s*rgb\([^)]*\)/,'color:#ffffff');
+  const im=new Image();im.src=URL.createObjectURL(new Blob([t],{type:'image/svg+xml'}));await im.decode();return F.jmd=im}
+function medFinal(){const [,w,h]=FINAL_SAL[F.salida], r=F.r;return +r.params.ancho>+r.params.alto?[h,w]:[w,h]}
+function dibujarCapa(ctx,W,H,logo){ctx.clearRect(0,0,W,H);const m=Math.round(Math.min(W,H)*0.055), base=Math.min(W,H);
+  if(logo){const lw=base*0.2, lh=lw*logo.height/logo.width, x=F.pos==='der'?W-m-lw:m;
+    ctx.save();ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=base*0.012;ctx.drawImage(logo,x,m,lw,lh);ctx.restore()}
+  if(F.etq&&F.texto.trim()){const fs=Math.round(base*0.036), pad=fs*0.7;
+    ctx.font=`600 ${fs}px system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif`;
+    const t=F.texto.trim().slice(0,40), tw=ctx.measureText(t).width, bw=tw+pad*2, bh=fs+pad*1.2, x=(W-bw)/2, y=H-m*2.2-bh;
+    ctx.fillStyle='rgba(10,12,30,.58)';ctx.beginPath();(ctx.roundRect?ctx.roundRect(x,y,bw,bh,bh/2):ctx.rect(x,y,bw,bh));ctx.fill();
+    ctx.fillStyle='#fff';ctx.textBaseline='middle';ctx.textAlign='center';ctx.fillText(t,W/2,y+bh/2+fs*0.04)}}
+async function logoActual(){return F.logo==='jmd'?await logoJMD():F.logo==='mio'?F.mio:null}
+async function vistaFinal(){const logo=await logoActual(), d=$('dialog.final');if(!d)return;   // primero el logo; luego se dibuja sin pausas
+  const [W,H]=medFinal(), c=d.querySelector('canvas'), img=d.querySelector('.vista img');
+  c.width=img.clientWidth*2||480;c.height=Math.round(c.width*H/W);const s=c.width/W, ctx=c.getContext('2d');
+  ctx.save();ctx.scale(s,s);dibujarCapa(ctx,W,H,logo);ctx.restore();
+  const chico=Math.max(+F.r.params.ancho,+F.r.params.alto), [,,lado]=FINAL_SAL[F.salida], n=d.querySelector('.nota.calidad');
+  n.hidden=!(chico<1344&&F.salida!=='hd');n.innerHTML=`Este video se generó en ${F.r.params.ancho} × ${F.r.params.alto}: en ${FINAL_SAL[F.salida][0]} se verá algo blando. Para Full HD o 4K, genéralo en tamaño <b>Máxima</b>.`;
+  d.querySelector('.nota.esc').hidden=F.salida!=='4k';
+  d.querySelector('.nota.esc').textContent=CAP.escalador?'4K usa Real-ESRGAN cuadro por cuadro: tarda (unos 6 s por cuadro en una Mac M4).':'4K sin Real-ESRGAN instalado: se agranda con el método simple. Instálalo desde el instalador («Agrandador 4K»).'}
+function abrirFinal(i){F.r=fin[i];if(!F.r||!F.r.video)return;$('dialog.final')?.remove();
+  const ch=(n,v,l,on)=>`<label class="chip"><input type="radio" name="${n}" value="${v}" ${on?'checked':''}><span>${l}</span></label>`;
+  const d=document.createElement('dialog');d.className='final';
+  d.innerHTML=`<div class="cuerpo"><div class="vista"><img src="/portada/${esc(F.r.nombre)}.jpg" alt="Vista previa del video con el logo y la etiqueta"><canvas aria-hidden="true"></canvas></div>
+    <div><h2>Video final</h2><p class="sub">Agranda el video y ponle tu marca. El sonido se conserva.</p>
+      <div class="grupo"><b>Tamaño</b><fieldset class="chips"><legend hidden>Tamaño</legend>${Object.entries(FINAL_SAL).map(([k,[l]])=>ch('f-sal',k,l,k===F.salida)).join('')}</fieldset>
+        <p class="nota ojo calidad" hidden></p><p class="nota esc" hidden></p></div>
+      <div class="grupo"><b>Logo</b><fieldset class="chips"><legend hidden>Logo</legend>${ch('f-logo','jmd','JMD Learning',F.logo==='jmd')}${ch('f-logo','mio','Mi logo',F.logo==='mio')}${ch('f-logo','no','Sin logo',F.logo==='no')}</fieldset>
+        <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>
+        <fieldset class="chips"><legend hidden>Posición del logo</legend>${ch('f-pos','izq','Arriba a la izquierda',F.pos==='izq')}${ch('f-pos','der','Arriba a la derecha',F.pos==='der')}</fieldset></div>
+      <div class="grupo"><b><label><input type="checkbox" class="f-etq" ${F.etq?'checked':''}> Etiqueta abajo</label></b><input type="text" class="f-texto" maxlength="40" value="${esc(F.texto)}"></div></div></div>
+    <div class="pie"><div class="barra" hidden><i></i></div><span class="estado nota"></span><div class="listo"></div>
+      <button type="button" class="cancelar">Cerrar</button><button type="button" class="armar exportar" style="background:var(--tinta);color:var(--fondo);border-color:var(--tinta)">${ic('chispa')}Armar video final</button></div>`;
+  document.body.appendChild(d);d.showModal();
+  const file=d.querySelector('input[type=file]');
+  d.addEventListener('change',async e=>{const t=e.target;
+    if(t.name==='f-sal')F.salida=t.value;if(t.name==='f-pos')F.pos=t.value;if(t.classList.contains('f-etq'))F.etq=t.checked;
+    if(t.name==='f-logo'){F.logo=t.value;if(t.value==='mio'&&!F.mio)file.click()}
+    if(t===file&&file.files[0]){const im=new Image();im.src=URL.createObjectURL(file.files[0]);try{await im.decode();F.mio=im;F.logo='mio'}catch(err){F.logo='jmd'}}
+    vistaFinal()});
+  d.querySelector('.f-texto').oninput=e=>{F.texto=e.target.value;vistaFinal()};
+  d.querySelector('.cancelar').onclick=()=>{clearInterval(F.t);d.close();d.remove()};
+  d.querySelector('.vista img').onload=vistaFinal;vistaFinal();
+  d.querySelector('.armar').onclick=()=>armarFinal(d)}
+async function armarFinal(d){const b=d.querySelector('.armar'), est=d.querySelector('.estado'), barra=d.querySelector('.barra');b.disabled=true;
+  const [W,H]=medFinal(), logo=await logoActual();let marca=null;
+  if(logo||(F.etq&&F.texto.trim())){const c=document.createElement('canvas');c.width=W;c.height=H;dibujarCapa(c.getContext('2d'),W,H,logo);marca=c.toDataURL('image/png')}
+  let r;try{r=await (await fetch('/api/final',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nombre:F.r.nombre,salida:F.salida,marca})})).json()}catch(e){r={error:'No pude hablar con el estudio.'}}
+  if(r.error){est.textContent=r.error;b.disabled=false;return}
+  barra.hidden=false;est.textContent='Empezando…';
+  F.t=setInterval(async()=>{let s;try{s=await (await fetch('/api/final/'+r.id)).json()}catch(e){return}
+    barra.querySelector('i').style.width=Math.round((s.progreso||0)*100)+'%';
+    est.textContent={empezando:'Empezando…',agrandando:`Agrandando cuadro por cuadro (${Math.round((s.progreso||0)/0.9*100)} %)`,armando:'Poniendo el logo y armando el MP4…'}[s.fase]||'';
+    if(s.fase==='error'){clearInterval(F.t);est.textContent='No se pudo: '+(s.error||'error desconocido');b.disabled=false}
+    if(s.fase==='listo'){clearInterval(F.t);barra.hidden=true;est.textContent=`${s.ancho} × ${s.alto}, ${s.mb} MB${s.aviso?'. '+s.aviso:''}`;b.disabled=false;
+      d.querySelector('.listo').innerHTML=`<a class="exportar" href="${s.url}" style="display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:99px;background:var(--azul);color:#fff">${ic('exp')}Descargar</a><a href="${s.url}?ver=1" target="_blank" style="padding:8px 4px;color:var(--azul)">Ver</a>`}},1500)}
 </script></body></html>

@@ -12,6 +12,7 @@ Sin dependencias de Python (biblioteca estándar); usa ffmpeg para servir el MP4
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import sys
 import json
@@ -24,6 +25,8 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+from voz.estudio import EstudioVoz
 
 # ffmpeg y docker viven en Homebrew; si el servidor arranca desde un entorno recortado no los encuentra
 RAIZ = Path(__file__).resolve().parent
@@ -52,7 +55,23 @@ def capacidades() -> dict:
         except (OSError, subprocess.TimeoutExpired):
             capacidades.docker = False
     return {"h3": (py_h3.exists() and not ES_WIN) or h3sd_listo(), "h3_foto": h3_foto_posible(), "wan": SDCLI.exists(),
-            "traductor": capacidades.docker or bool(traductor_local()), "sistema": "windows" if ES_WIN else sys.platform}
+            "traductor": capacidades.docker or bool(traductor_local()), "sistema": "windows" if ES_WIN else sys.platform,
+            "h3_maxima": h3_maxima_posible(), "escalador": escalador_listo(), "paisajes": paisajes_listo()}
+
+
+# Motor «Paisajes» (paisajes/motor.py): MiniDance 120M en procesador, ~20 s y < 1,3 GiB. Solo paisajes y naturaleza.
+PAIS_PY = RAIZ / "paisajes" / ".venv" / ("Scripts/python.exe" if ES_WIN else "bin/python")
+
+
+def paisajes_listo() -> bool:
+    from paisajes.motor import listo
+    return PAIS_PY.exists() and listo()
+
+
+def h3_maxima_posible() -> bool:
+    """768 × 1344 solo con la GPU de la Mac (MLX) o con tarjeta de video (Vulkan). Solo con procesador se generaría
+    a la mitad (384 × 672) y la «Máxima» no lo sería: tardaría horas para un resultado de tamaño chico."""
+    return not h3_por_sd() or h3sd_gpu()
 
 
 # H3 con stable-diffusion.cpp (el camino de Windows y Linux): las piezas de H3 UltraLite en formatos que lee sd.cpp.
@@ -137,7 +156,11 @@ H3_RETO = Path(os.environ.get("JMVG_H3", Path.home() / "Downloads" / "h3-reto-4g
 # Dos motores. «dur» es lo que elige la persona (1, 2 o 3 s); cada motor lo lleva a su rejilla de cuadros.
 MOTORES = {
     "wan": {"tamanos": {(320, 576), (576, 320), (480, 832), (832, 480)}, "cuadros": {1: 17, 2: 33, 3: 49}, "fps": 16},
-    "h3": {"tamanos": {(384, 672), (672, 384), (512, 896), (896, 512)}, "cuadros": {1: 22, 2: 56, 3: 73, 4: 90, 6: 141}, "fps": 24},
+    # 768 × 1344 («Máxima») es la base del video final en Full HD y 4K: agrandar uno de 512 × 896 no recupera el detalle
+    # (pelaje, bigotes, ojos); Real-ESRGAN solo afila los bordes y deja la piel lisa. Medido el 05-12-2026.
+    "h3": {"tamanos": {(384, 672), (672, 384), (512, 896), (896, 512), (768, 1344), (1344, 768)}, "cuadros": {1: 22, 2: 56, 3: 73, 4: 90, 6: 141}, "fps": 24},
+    # 9 latentes = 33 cuadros a 12 cps → 63 a 24; 13 latentes (4 s) → 95. Solo 768 × 768 (384 agrandado × 2).
+    "paisajes": {"tamanos": {(768, 768)}, "cuadros": {2: 63, 4: 95}, "fps": 24, "latentes": {2: 9, 4: 13}},
 }
 PASO = re.compile(r"\|\s*(\d+)/(\d+) -\s*([\d.]+)(s/it|it/s)(?: - ETA (\d+:\d+))?")
 candado = threading.Lock()
@@ -180,13 +203,13 @@ def guardar_cola(c: dict):
 
 
 def nombre_video(j: dict) -> str:
-    etq = "h3" if j.get("motor") == "h3" else "lora"
-    pasos = j.get("h3_pasos", H3SD_PASOS) if j.get("via") == "sd" else PASOS
+    etq = {"h3": "h3", "paisajes": "paisajes"}.get(j.get("motor"), "lora")
+    pasos = j.get("h3_pasos", H3SD_PASOS) if j.get("via") == "sd" else 20 if etq == "paisajes" else PASOS
     return f"{j['id']}_{etq}_{j['ancho']}x{j['alto']}_{j['cuadros']}f_{pasos}p"
 
 
 def archivo_video(j: dict) -> Path:
-    mp4_directo = j.get("motor") == "h3" and j.get("via") != "sd"   # H3 UltraLite entrega MP4; sd.cpp, AVI
+    mp4_directo = j.get("motor") in ("h3", "paisajes") and j.get("via") != "sd"   # H3 UltraLite entrega MP4; sd.cpp, AVI
     return SAL / f"{nombre_video(j)}.{'mp4' if mp4_directo else 'avi'}"
 
 
@@ -210,6 +233,18 @@ def lanzar(j: dict):
             cmd += ["--foto", str(REF / j["foto"])]
         cmd += ["--prompt", j["prompt_en"]]   # el texto va al final: así ps deja leer los demás argumentos
         subprocess.Popen(cmd, cwd=H3_RETO, stdout=log, stderr=subprocess.STDOUT, **_separado())
+        return
+    if motor == "paisajes":
+        params["pasos"] = "20"
+        (SAL / f"{j['id']}.json").write_text(json.dumps(params))
+        for ext in ("prog", "fin"):
+            (SAL / f"{j['id']}.{ext}.json").unlink(missing_ok=True)
+        cmd = [str(PAIS_PY), str(RAIZ / "paisajes" / "motor.py"), "--salida", str(archivo_video(j)),
+               "--progreso", str(SAL / f"{j['id']}.prog.json"), "--fin", str(SAL / f"{j['id']}.fin.json"),
+               "--latentes", str(MOTORES[motor]["latentes"][j["dur"]]), "--semilla", str(j["semilla"]),
+               "--prompt", j["prompt_en"]]
+        proc = subprocess.Popen(cmd, cwd=RAIZ, stdout=log, stderr=subprocess.STDOUT, **_separado())
+        LANZADOS[nombre_video(j)] = {"proc": proc, "t0": time.time(), "params": params}
         return
     params.update(shift="8.0", lora=f"{LORA} × 1.0")
     cuadros = (j["cuadros"] - 1) // 2 + 1 if j.get("liviano") else j["cuadros"]   # 33 → 17; se rellena al armar el MP4
@@ -345,26 +380,27 @@ def obrero():
     while True:
         time.sleep(2)
         try:
-            if procesos():
-                continue
-            with candado:
-                c = leer_cola()
-                cambio = False
-                for j in c["trabajos"]:
-                    if j["estado"] == "en curso":  # terminó (o murió) mientras no mirábamos
-                        ok = archivo_video(j).exists()
-                        j["estado"] = "listo" if ok else j.get("fin", "error")
+            with estudio_voz.hardware:
+                if procesos():
+                    continue
+                with candado:
+                    c = leer_cola()
+                    cambio = False
+                    for j in c["trabajos"]:
+                        if j["estado"] == "en curso":  # terminó (o murió) mientras no mirábamos
+                            ok = archivo_video(j).exists()
+                            j["estado"] = "listo" if ok else j.get("fin", "error")
+                            cambio = True
+                    cambio = desbloquear(c) or cambio
+                    sig = next((j for j in c["trabajos"] if j["estado"] == "pendiente"), None)
+                    if sig:
+                        lanzar(sig)
+                        sig["estado"], sig["lanzado"] = "en curso", time.time()
                         cambio = True
-                cambio = desbloquear(c) or cambio
-                sig = next((j for j in c["trabajos"] if j["estado"] == "pendiente"), None)
+                    if cambio:
+                        guardar_cola(c)
                 if sig:
-                    lanzar(sig)
-                    sig["estado"], sig["lanzado"] = "en curso", time.time()
-                    cambio = True
-                if cambio:
-                    guardar_cola(c)
-            if sig:
-                time.sleep(3)  # que el proceso aparezca en ps antes de la siguiente vuelta
+                    time.sleep(3)  # que el proceso aparezca en ps antes de la siguiente vuelta
         except Exception as e:  # el hilo no debe morir por un error puntual
             print("obrero:", e, flush=True)
 
@@ -475,7 +511,7 @@ def procesos() -> dict[str, dict]:
     for ln in out.splitlines():
         if "/usr/bin/time" in ln or "zsh -c" in ln:
             continue
-        h3 = "h3_correr.py" in ln and " --salida " in ln
+        h3 = ("h3_correr.py" in ln or "motor.py" in ln and "paisajes" in ln) and " --salida " in ln
         dgl = "sd-cli" in ln and " --script " in ln   # H3 sin tarjeta de video: salidas/<nombre>.dgl
         if not h3 and not dgl and ("sd-cli" not in ln or " -o " not in ln):
             continue
@@ -486,9 +522,15 @@ def procesos() -> dict[str, dict]:
         partes = [int(x) for x in re.split(r"[-:]", etime)]
         seg = sum(p * f for p, f in zip(reversed(partes), (1, 60, 3600, 86400)))
         arg = lambda flag, d=None: (re.search(rf" {flag} (\S+)", cmd) or [None, d])[1]
+        if h3 and " --etapa " in cmd:   # etapa de Paisajes: su memoria cuenta, pero se detiene por el orquestador
+            v = vivos.setdefault(Path(m.group(1)).stem, {"pid": 0, "rss_gb": 0, "seg": seg, "params": {"motor": "paisajes"}})
+            v["rss_gb"] = max(v["rss_gb"], round(int(rss) / 1048576, 2))
+            continue
         if h3:
-            vivos[Path(m.group(1)).stem] = {"pid": int(pid), "rss_gb": round(int(rss) / 1048576, 2), "seg": seg,
-                                            "params": {"ancho": arg("--ancho"), "alto": arg("--alto"), "motor": "h3"}}
+            v = vivos.setdefault(Path(m.group(1)).stem, {"rss_gb": 0})
+            v.update(pid=int(pid), seg=seg, rss_gb=max(v["rss_gb"], round(int(rss) / 1048576, 2)),
+                     params={"ancho": arg("--ancho"), "alto": arg("--alto"),
+                             "motor": "paisajes" if "paisajes" in cmd else "h3"})
             continue
         lora = re.search(r"<lora:([^:>]+):([\d.]+)>", cmd)
         vivos[Path(m.group(1)).stem] = {
@@ -511,7 +553,7 @@ def leer_h3(log: Path, vivos: dict, params: dict) -> dict:
     r = {"id": log.stem, "inicio": nacido(log), "fase": "cargando", "fases": {}, "params": params}
     clave = next((k for k in vivos if k.startswith(log.stem + "_")), None)
     vivo = vivos.get(clave)
-    r["nombre"] = clave or next((f.stem for f in SAL.glob(f"{log.stem}_h3_*.mp4")), log.stem)
+    r["nombre"] = clave or next((f.stem for f in SAL.glob(f"{log.stem}_{params.get('motor', 'h3')}_*.mp4")), log.stem)
     prog, fin = _json(SAL / f"{log.stem}.prog.json"), _json(SAL / f"{log.stem}.fin.json")
     ph = prog.get("phase")
     if prog:
@@ -543,7 +585,7 @@ def leer_h3(log: Path, vivos: dict, params: dict) -> dict:
 
 def leer(log: Path, vivos: dict) -> dict:
     lado = _json(SAL / f"{log.stem}.json")
-    if lado.get("motor") == "h3" and lado.get("via") != "sd":   # H3 por sd.cpp se lee como cualquier log de sd-cli
+    if lado.get("motor") in ("h3", "paisajes") and lado.get("via") != "sd":   # H3 por sd.cpp se lee como cualquier log de sd-cli
         return leer_h3(log, vivos, lado)
     txt = log.read_text(errors="replace").replace("\r", "\n")
     r = {"id": log.stem, "inicio": nacido(log), "fase": "cargando", "fases": {}}
@@ -786,6 +828,121 @@ def exportar(nombre: str, formato: str) -> tuple[Path, str, str] | None:
     return out, tipo, out.name
 
 
+# ------------------------------------------------------------------ video final: HD, Full HD o 4K con logo y etiqueta
+# El navegador dibuja la capa (logo + «Generado con IA») en un PNG transparente del tamaño final; aquí solo se agranda
+# el video y se le pone encima con ffmpeg. Así funciona igual en Windows, Mac y Linux, sin fuentes ni librerías extra
+# (el ffmpeg de Homebrew y el 4.4.1 de Windows 7 pueden venir sin drawtext).
+# 4K: si está Real-ESRGAN (ncnn + Vulkan, herramientas/realesrgan) se agranda cuadro a cuadro ×4; si no, lanczos.
+
+SALIDAS_FINAL = {"hd": (720, 1280), "fhd": (1080, 1920), "4k": (2160, 3840)}
+ESRGAN_DIR = RAIZ / "herramientas" / "realesrgan"
+ESRGAN = ESRGAN_DIR / ("realesrgan-ncnn-vulkan.exe" if ES_WIN else "realesrgan-ncnn-vulkan")
+FINALES: dict[str, dict] = {}
+candado_final = threading.Lock()
+
+
+def escalador_listo() -> bool:
+    return ESRGAN.exists() and (ESRGAN_DIR / "models" / "realesrgan-x4plus.param").exists()
+
+
+def medidas_final(src: Path, salida: str) -> tuple[int, int]:
+    w, h = SALIDAS_FINAL[salida]
+    s = _sondear(src)
+    return (h, w) if s["w"] > s["h"] else (w, h)
+
+
+def _png_medidas(png: bytes) -> tuple[int, int] | None:
+    if len(png) < 24 or png[:8] != b"\x89PNG\r\n\x1a\n" or png[12:16] != b"IHDR":
+        return None
+    return int.from_bytes(png[16:20], "big"), int.from_bytes(png[20:24], "big")
+
+
+def _fps(src: Path) -> str:
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=avg_frame_rate",
+                        "-of", "csv=p=0", str(src)], capture_output=True, text=True, check=True)
+    return r.stdout.strip() or "24"
+
+
+def _hacer_final(tid: str, nombre: str, salida: str, png: bytes | None):
+    est = FINALES[tid]
+    tmp = SAL / "export" / f"{tid}_cuadros"
+    try:
+        src = mp4(nombre)
+        W, H = medidas_final(src, salida)
+        d = SAL / "export"
+        d.mkdir(exist_ok=True)
+        out = d / f"{nombre}_{salida}{'_marca' if png else ''}.mp4"
+        entradas, iv, ia = ["-i", str(src)], 0, 0
+        if salida == "4k" and escalador_listo():
+            est.update(fase="agrandando", detalle="Real-ESRGAN ×4, cuadro por cuadro")
+            shutil.rmtree(tmp, ignore_errors=True)
+            (tmp / "in").mkdir(parents=True)
+            (tmp / "out").mkdir()
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), str(tmp / "in" / "%05d.png")], check=True)
+            n = len(list((tmp / "in").glob("*.png")))
+            proc = subprocess.Popen([str(ESRGAN), "-i", str(tmp / "in"), "-o", str(tmp / "out"), "-n", "realesrgan-x4plus",
+                                     "-s", "4", "-f", "jpg", "-m", str(ESRGAN_DIR / "models")], cwd=ESRGAN_DIR,
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **_separado())
+            est["pid"] = proc.pid
+            while proc.poll() is None:
+                est["progreso"] = round(0.9 * len(list((tmp / "out").glob("*.jpg"))) / max(1, n), 3)
+                time.sleep(1)
+            if proc.returncode == 0 and len(list((tmp / "out").glob("*.jpg"))) == n:
+                entradas, iv, ia = ["-framerate", _fps(src), "-i", str(tmp / "out" / "%05d.jpg"), "-i", str(src)], 0, 1
+            else:   # sin Vulkan o sin memoria de video: sigue con el agrandado simple
+                est["aviso"] = "Real-ESRGAN no pudo correr en este equipo; se agrandó con el método simple."
+        est.update(fase="armando", detalle=f"{W} × {H}", progreso=0.92)
+        cadena = f"[{iv}:v]scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},setsar=1"
+        if png:
+            marca = d / f"{tid}_marca.png"
+            marca.write_bytes(png)
+            entradas += ["-i", str(marca)]
+            k = entradas.count("-i") - 1
+            filtro = f"{cadena}[v];[v][{k}:v]overlay=0:0:format=auto[o]"
+        else:
+            filtro = f"{cadena}[o]"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", *entradas, "-filter_complex", filtro, "-map", "[o]",
+                        "-map", f"{ia}:a?", "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-pix_fmt", "yuv420p",
+                        "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(out)],
+                       check=True, capture_output=True)
+        est.update(fase="listo", progreso=1.0, archivo=out.name, url=f"/final/{out.name}", ancho=W, alto=H,
+                   mb=round(out.stat().st_size / 2**20, 1))
+    except (subprocess.CalledProcessError, OSError, StopIteration, ValueError) as e:
+        err = getattr(e, "stderr", b"") or b""
+        est.update(fase="error", error=(err.decode(errors="replace")[-300:] if err else str(e)[:300]))
+    finally:
+        est["fin"] = time.time()
+        shutil.rmtree(tmp, ignore_errors=True)
+        for f in (SAL / "export").glob(f"{tid}_marca.png"):
+            f.unlink(missing_ok=True)
+
+
+def crear_final(d: dict) -> dict:
+    nombre, salida = str(d.get("nombre", "")), str(d.get("salida", ""))
+    if not re.fullmatch(r"[\w.\-]+", nombre) or salida not in SALIDAS_FINAL:
+        return {"error": "Falta el video o la salida (hd, fhd o 4k)."}
+    src = mp4(nombre)
+    if not src:
+        return {"error": "No encuentro ese video."}
+    png = None
+    if d.get("marca"):
+        m = re.fullmatch(r"data:image/png;base64,([A-Za-z0-9+/=]+)", str(d["marca"]))
+        try:
+            png = base64.b64decode(m.group(1), validate=True) if m else None
+        except ValueError:
+            png = None
+        if not png or len(png) > 25 * 2**20 or _png_medidas(png) != medidas_final(src, salida):
+            return {"error": "La capa del logo no tiene el tamaño del video final."}
+    with candado_final:
+        if any(f["fase"] not in ("listo", "error") for f in FINALES.values()):
+            return {"error": "Ya hay un video final armándose. Espera a que termine."}
+        tid = f"f{int(time.time() * 1000) % 10**10}"
+        FINALES[tid] = {"id": tid, "nombre": nombre, "salida": salida, "fase": "empezando", "progreso": 0.0,
+                        "inicio": time.time()}
+    threading.Thread(target=_hacer_final, args=(tid, nombre, salida, png), daemon=True).start()
+    return {"ok": True, "id": tid}
+
+
 # ------------------------------------------------------------------ línea de tiempo (escenas seguidas)
 # linea.json guarda solo el orden: [{"uid", "id"}], donde id es la corrida (c018). Todo lo demás se resuelve
 # en cada consulta a partir de las corridas y la cola, así una escena que se está generando pasa sola a «lista».
@@ -945,7 +1102,7 @@ def foto_ultimo_cuadro(nombre: str) -> dict:
 def crear_escenas(d: dict) -> dict:
     """Modo Escenas: varias escenas de una vez. Con «continuidad», cada una espera a la anterior y empieza en su
     último cuadro (solo H3). Se agregan a la línea de tiempo, nueva o al final."""
-    motor = d.get("motor") if d.get("motor") in MOTORES else "h3"
+    motor = d.get("motor") if d.get("motor") in ("wan", "h3") else "h3"   # Paisajes: solo video suelto
     seguir = bool(d.get("continuidad"))
     if seguir:
         motor = "h3"
@@ -1086,6 +1243,9 @@ def exportar_linea() -> dict:
             "escenas": len(info), "ancho": W, "alto": H}
 
 
+estudio_voz = EstudioVoz(RAIZ, procesos, mp4)
+
+
 # ------------------------------------------------------------------ página
 
 def pagina() -> bytes:
@@ -1182,6 +1342,19 @@ class H(BaseHTTPRequestHandler):
         ruta = self.path.split("?")[0]
         if ruta == "/":
             return self.enviar(pagina(), "text/html; charset=utf-8")
+        if ruta == "/voz/":
+            estilos = re.search(r"<style>.*?</style>", (RAIZ / "ui.html").read_text(), re.S).group(0)
+            pagina_voz = (RAIZ / "voz" / "ui.html").read_text().replace("<!--ESTILOS-->", estilos)
+            return self.enviar(pagina_voz.encode(), "text/html; charset=utf-8")
+        if ruta == "/api/voz/estado":
+            return self.enviar(estudio_voz.estado())
+        if ruta == "/api/voz/videos":
+            return self.enviar({"videos": estudio_voz.videos()})
+        if ruta.startswith("/voz/archivo/"):
+            archivo = estudio_voz.archivo(ruta[len("/voz/archivo/"):])
+            if archivo:
+                return self.enviar_archivo(archivo, "audio/wav" if archivo.suffix == ".wav" else "video/mp4", cache=0)
+            return self.enviar({"error": "No se encuentra ese archivo de voz."}, codigo=404)
         if ruta == "/api/estado":
             return self.enviar(estado())
         if ruta == "/foto-viva":
@@ -1195,6 +1368,19 @@ class H(BaseHTTPRequestHandler):
         m = re.fullmatch(r"/ref/([0-9a-f]{14}\.(jpg|png|webp))", ruta)
         if m and (REF / m.group(1)).exists():
             return self.enviar_archivo(REF / m.group(1), "image/" + m.group(2).replace("jpg", "jpeg"))
+        if ruta == "/jmd-logo.svg":
+            return self.enviar((RAIZ / "jmd-logo.svg").read_bytes(), "image/svg+xml", cache=86400)
+        m = re.fullmatch(r"/api/final/(f\d+)", ruta)
+        if m:
+            f = FINALES.get(m.group(1))
+            return self.enviar({k: v for k, v in f.items() if k != "pid"} if f else {"error": "no encontrado"},
+                               codigo=200 if f else 404)
+        m = re.fullmatch(r"/final/([\w.\-]+\.mp4)", ruta)
+        if m and (SAL / "export" / m.group(1)).exists():
+            f = SAL / "export" / m.group(1)
+            if "ver" in self.path:
+                return self.enviar_archivo(f, "video/mp4", cache=0)
+            return self.enviar(f.read_bytes(), "video/mp4", descarga=m.group(1))
         if ruta == "/gsap.min.js":
             return self.enviar((RAIZ / "gsap.min.js").read_bytes(), "text/javascript", cache=86400)
         m = re.fullmatch(r"/exportar/([\w.\-]+)", ruta)
@@ -1257,6 +1443,14 @@ class H(BaseHTTPRequestHandler):
             f.write_bytes(self.rfile.read(n))
             return self.enviar({"ok": True, "archivo": str(f)})
         d = self.cuerpo()
+        if self.path in ("/api/voz/generar", "/api/voz/unir"):
+            try:
+                if not isinstance(d, dict):
+                    raise ValueError("Envía un objeto JSON.")
+                r = estudio_voz.crear(d) if self.path.endswith("generar") else estudio_voz.unir(d)
+                return self.enviar(r)
+            except (ValueError, OSError, subprocess.SubprocessError) as e:
+                return self.enviar({"error": str(e)[:400]}, codigo=400)
         if self.path == "/api/traducir":
             return self.enviar(traducir(str(d.get("es", ""))[:1500]))
         if self.path == "/api/cola":
@@ -1271,6 +1465,14 @@ class H(BaseHTTPRequestHandler):
             m = MOTORES.get(motor)
             if not m or (w, h) not in m["tamanos"] or dur not in m["cuadros"] or not 0 <= s <= 2**31 - 1:
                 return self.enviar({"error": "Motor, tamaño, duración o variante fuera de lo permitido."}, codigo=400)
+            if motor == "h3" and max(w, h) == 1344 and not h3_maxima_posible():
+                return self.enviar({"error": "El tamaño Máxima necesita una Mac con chip Apple o una tarjeta de video."}, codigo=400)
+            if motor == "paisajes":
+                from paisajes.motor import revisar
+                if not paisajes_listo():
+                    return self.enviar({"error": "Falta instalar el motor Paisajes (instalador → Paisajes)."}, codigo=400)
+                if aviso := revisar(en or es):
+                    return self.enviar({"error": aviso}, codigo=400)
             f = m["cuadros"][dur]
             foto = str(d.get("foto") or "")
             if foto and (motor != "h3" or not re.fullmatch(r"[0-9a-f]{14}\.(jpg|png|webp)", foto) or not (REF / foto).exists()):
@@ -1284,7 +1486,7 @@ class H(BaseHTTPRequestHandler):
                 c = leer_cola()
                 for j in c["trabajos"]:
                     v = vivos.get(nombre_video(j))
-                    if j["estado"] == "en curso" and v:  # solo trabajos que lanzó esta cola
+                    if j["estado"] == "en curso" and v and v.get("pid"):  # solo trabajos que lanzó esta cola
                         j["fin"] = "detenido"
                         guardar_cola(c)
                         os.kill(v["pid"], signal.SIGTERM)
@@ -1299,6 +1501,9 @@ class H(BaseHTTPRequestHandler):
         m = re.fullmatch(r"/api/cola/(c\d+)/texto", self.path)
         if m:
             r = cambiar_texto(m.group(1), str(d.get("es", "")))
+            return self.enviar(r, codigo=400 if "error" in r else 200)
+        if self.path == "/api/final":
+            r = crear_final(d if isinstance(d, dict) else {})
             return self.enviar(r, codigo=400 if "error" in r else 200)
         if self.path in ("/api/linea/continuar", "/api/linea/exportar"):
             try:

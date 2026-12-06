@@ -127,6 +127,45 @@ en `modelos/h3/`, el estudio usa el camino de Windows también en la Mac.
 
 Sin H3, el estudio funciona con el motor rápido, el modo liviano y Foto viva.
 
+## Video final: HD, Full HD o 4K con logo y «Generado con IA»
+
+En cada video listo: **Exportar → Video final**. Eliges el tamaño (HD 720 × 1280, Full HD 1080 × 1920 o 4K
+2160 × 3840; en horizontal, al revés), el logo (JMD Learning, el tuyo o ninguno, arriba a la izquierda o a la
+derecha) y el texto de la etiqueta de abajo. El sonido se conserva. Funciona igual en Windows, Mac y Linux: el
+navegador dibuja la capa del logo y la etiqueta, y ffmpeg agranda el video y la pone encima.
+
+**Para que se vea nítido en Full HD o 4K, genera el video en tamaño Máxima (768 × 1344).** Agrandar uno de
+512 × 896 no recupera el detalle que H3 no generó: el pelaje, los bigotes y los ojos se ven blandos. Medido el
+05-12-2026 con el mismo prompt y 4 pasos en una Mac M4 Pro:
+
+| Generado en | 2,3 s de video tardan | Pico de memoria | En Full HD |
+|---|---|---|---|
+| 512 × 896 (Grande) | 9 min 39 s | 4,2 GiB | blando |
+| 768 × 1344 (Máxima) | 23 min 31 s | 5,6 GiB | nítido |
+
+- El tamaño Máxima aparece solo en una Mac con chip Apple (H3 UltraLite) o con tarjeta de video (Vulkan). Solo con
+  procesador, H3 genera a la mitad del tamaño y Máxima tardaría horas sin verse mejor.
+- **4K** usa Real-ESRGAN (`realesrgan-x4plus`) cuadro por cuadro si está instalado («Agrandador 4K» en el
+  instalador; necesita Vulkan). Si no está o no puede correr, se agranda con el método simple y el estudio lo avisa.
+  Real-ESRGAN afila los bordes pero alisa texturas finas: no sustituye a generar en Máxima.
+
+## Motor Paisajes (MiniDance, opcional)
+
+Un tercer motor para PCs básicas: **solo paisajes y naturaleza** (mar, bosques, montañas, cascadas, cielos), sin
+animales, personas ni vehículos, porque MiniDance no entrenó con ellos. Si el texto los pide, el estudio lo avisa
+antes de ponerlo en la cola. Sale cuadrado, de 768 × 768 a 24 cuadros por segundo, sin sonido, de 2 o 4 s.
+
+Medido el 05-12-2026 en una Mac M4 Pro, solo con procesador:
+
+| Duración | Tarda | Pico de memoria |
+|---|---|---|
+| 2 s (63 cuadros) | 19 s | 1,28 GiB |
+| 4 s (95 cuadros) | 22 s | 1,48 GiB |
+
+Se instala con el instalador («Motor Paisajes») o con `python paisajes/instalar.py`: un entorno de Python 3.10–3.13
+con torch para procesador y 1,7 GB de modelos, todo dentro de `paisajes/`. Cómo trabaja, en `paisajes/motor.py`.
+Si está el «Agrandador 4K» usa Real-ESRGAN para el último ×2; si no, un agrandado simple.
+
 ## Archivos
 
 | Archivo | Para qué |
@@ -135,6 +174,7 @@ Sin H3, el estudio funciona con el motor rápido, el modo liviano y Foto viva.
 | `ui.html` | La interfaz del estudio |
 | `foto-viva/` | La página que anima fotos en el navegador |
 | `motores/h3_correr.py` | Lanza un clip de H3 (motor de calidad) |
+| `paisajes/` | Motor Paisajes: `motor.py`, `instalar.py`, `dit.py` (MiniDance) y `taehv.py` (TAEW2.2) |
 | `traductor/Dockerfile` | Imagen de Apertium para traducir sin internet |
 | `tools/captura.mjs` | Pruebas sin ventana (Chrome headless): capturas, modo oscuro (`OSCURO=1`), PC lenta (`LENTO=6`) |
 | `tools/banco_*.sh` | Bancos de tiempo y memoria de Wan |
@@ -145,4 +185,55 @@ Sin H3, el estudio funciona con el motor rápido, el modo liviano y Foto viva.
 ## Licencias de lo que se descarga
 
 Wan 2.1 y Depth Anything V2 Small: Apache-2.0. umT5 (GGUF de city96), TAEHV (madebyollin) y la LoRA CausVid: según
-sus repositorios. Los pesos de MiniMax H3: MiniMax H3 Community License. Qwen3-VL-4B: Apache-2.0. GSAP: licencia estándar de GreenSock. Revisa cada una antes de usarlas comercialmente.
+sus repositorios. Los pesos de MiniMax H3: MiniMax H3 Community License. Qwen3-VL-4B: Apache-2.0. Real-ESRGAN: BSD-3-Clause. MiniDance (código y pesos) y Qwen3-0.6B: Apache-2.0; TAEW2.2: MIT. GSAP: licencia estándar de GreenSock. Revisa cada una antes de usarlas comercialmente.
+
+
+## Voz en español (Qwen3-TTS, Mac / Windows / Linux)
+
+Abre **Voz en español** en el encabezado del estudio (`http://127.0.0.1:8794/voz/`).
+Permite generar narración, escucharla, descargar un WAV y exportar una copia del video
+con la nueva voz. Reemplaza la pista de sonido original. No genera ambientes ni música,
+ni sincroniza los labios. Si la voz es más larga que el video, avisa sin cortarla.
+
+Instala desde la carpeta del proyecto (también aparece como componente opcional en el instalador web):
+
+```bash
+python3 voz/instalar.py                 # Mac / Linux; modelo 1.7B
+# Windows, con Python 3.12 instalado:
+py -3.12 voz/instalar.py
+# Menos memoria, menor control de interpretación:
+python3 voz/instalar.py --tamano 0.6B
+# Windows / Linux con CPU; evita descargar las librerías CUDA:
+python3 voz/instalar.py --tamano 0.6B --cpu
+```
+
+Necesita Python 3.11, 3.12 o 3.13 de 64 bits, con venv y pip, y ffmpeg/ffprobe en PATH
+(o instalados por el estudio). El instalador busca una versión compatible si el Python
+que abre el estudio es otro. La primera instalación requiere internet y varios GB de
+disco. Los pesos y el entorno quedan en `voz/`, fuera de git. Después genera sin internet.
+
+- **Mac con chip Apple:** MLX-Audio y pesos BF16, sin cuantización de 4 bits.
+- **Windows 10/11 y Linux:** Qwen3-TTS oficial con PyTorch. CPU en float32;
+  NVIDIA CUDA en BF16 o FP16 si la instalación de PyTorch detecta una GPU compatible.
+  Para CUDA sigue el selector oficial de https://pytorch.org/get-started/locally/ antes
+  de instalar la voz (usa `voz/.venv` como entorno). AMD/Intel usan CPU en esta integración.
+- **Mac Intel:** el mismo camino PyTorch en CPU, sujeto a disponibilidad de sus paquetes.
+
+El modelo 1.7B necesita más memoria que el pequeño; esta función no promete funcionar
+en PCs de 4 GB. El estudio serializa sus generaciones de video y voz y libera el modelo
+al terminar cada narración. Las generaciones externas al estudio no comparten el candado.
+Las voces admiten español, pero el acento varía entre voces; el control de interpretación
+se ofrece con 1.7B. Los pesos Qwen3-TTS están publicados bajo Apache-2.0.
+
+Los WAV, videos con voz y registros quedan en `salidas/voz/`. El estado del trabajo actual
+vive en memoria; los archivos se conservan al reiniciar. La interfaz muestra el trabajo
+de la sesión actual. Una generación de voz tiene un límite de una hora por trabajo.
+
+Validación sin descargar modelos: `python3 -m unittest voz.test_estudio -v`.
+Las pruebas de exportación requieren ffmpeg/ffprobe; las pruebas de plataformas simulan
+la selección de motor y no sustituyen una prueba de inferencia en cada sistema.
+
+Validado el 02-12-2026 en Mac con chip Apple: MLX-Audio 0.6.9, Qwen3-TTS
+1.7B CustomVoice BF16, generación local de una narración en español (3,92 s,
+24 kHz) y exportación de un MP4 con esa pista. Cinco pruebas automatizadas pasan.
+La inferencia en Windows y Linux todavía debe validarse en equipos reales.

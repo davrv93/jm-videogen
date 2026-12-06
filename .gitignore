@@ -26,3 +26,11 @@ traductor/venv/
 traductor/translate-es_en-*/
 traductor/*.argosmodel
 traductor/local.json
+
+# voz local: entorno y modelos propios de cada equipo
+voz/.venv/
+voz/modelos/
+voz/instalado.json
+paisajes/.venv/
+paisajes/pesos/
+config-equipo.json
